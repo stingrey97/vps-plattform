@@ -1,0 +1,114 @@
+@startuml zielarchitektur
+' UML-Deployment-Diagramm der Zielarchitektur.
+' Rendern:  plantuml -tsvg docs/architektur/zielarchitektur.puml
+
+title Zielarchitektur VPS – Deployment-Sicht mit allen Schnittstellen
+caption Stand 10.12.2026 · Quelle: docs/architektur/zielarchitektur.puml
+
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 12
+skinparam roundCorner 8
+skinparam ArrowColor #333333
+skinparam ArrowFontSize 11
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam node {
+  BackgroundColor #FAFAFA
+  BorderColor #555555
+}
+skinparam frame {
+  BackgroundColor #FFFFFF
+  BorderColor #2E6DA4
+}
+
+' ---------------------------------------------------------------- Eingang
+component "**GitHub Actions**\nbaut Images, stößt Deployment an" <<CI/CD>> as gha #EAF7EA
+cloud "Internet (eingehend)" as inet #EAF7EA
+inet -[hidden]right- gha
+
+' ---------------------------------------------------------------- VPS
+node "VPS · KVM · 1 vCPU · 1 GB RAM · 8 GiB Swap · IPv4 + IPv6" <<device>> as vps {
+  node "Debian 13 (trixie)" <<executionEnvironment>> as os {
+
+    rectangle "**Host-Firewall** (nftables)\neingehend: default drop\nerlaubt: 22 (Rate-Limit), 80, 443/tcp, ICMP\nDocker: nur veröffentlichte Ports" <<firewall>> as hfw #FDE8E6
+
+    component "**sshd**\nnur Public Key · kein Root-Login\nvterzenbach (Admin) · deploy (ein Befehl)" <<service>> as sshd #F3F3F3
+    component "**Deploy-Skript**\nprüft Stack-Namen\nImage holen, Stack neu starten" <<service>> as deploy #F3F3F3
+    component "**Backup-Job**\nsystemd-Timer + restic\nDatenbanken · /opt/stacks · Volumes" <<service>> as backup #F3F3F3
+
+    node "Docker Engine" <<executionEnvironment>> as docker {
+
+      component "**dockerd**\nSchnittstelle: docker.sock\nLog-Rotation · live-restore" <<service>> as dockerd #F3F3F3
+
+      frame "Stack **edge**" as s_edge {
+        component "**traefik**\nVersion fest · :80 → :443\nDashboard nicht öffentlich" <<container>> as traefik #E8F1FB
+        component "**socket-proxy**\nDocker-API nur lesend" <<container>> as sockproxy #E8F1FB
+        database "Volume\n**letsencrypt**" <<volume>> as v_acme #FFF6DA
+      }
+
+      frame "Stack **<anwendung>** (Muster: Portfolio, Demos, test)" as s_app {
+        component "**Anwendung**\nImage aus der Pipeline\nkein veröffentlichter Port" <<container>> as app #E8F1FB
+        database "**eigene Datenbank**\n(falls nötig)" <<container>> as appdb #E8F1FB
+      }
+
+      frame "Stack **telegram-bot**" as s_bot {
+        component "**telegram-bot**\nImage per Digest fest" <<container>> as bot #E8F1FB
+        component "**mysql**\nVersion fest · :3306\nnicht veröffentlicht" <<container>> as mysql #E8F1FB
+        database "Volume\n**mysql_data**\nproduktive Bot-Daten" <<volume>> as v_mysql #FFF6DA
+      }
+    }
+  }
+}
+
+' ---------------------------------------------------------------- Externe Dienste
+cloud "Internet – externe Dienste (nur ausgehende Verbindungen)" as ext {
+  component "Let's Encrypt\nACME-API" as le #EAF7EA
+  component "Telegram\nBot API" as tg #EAF7EA
+  component "Container-Registry\n(GHCR, Docker Hub)" as reg #EAF7EA
+  component "AWS S3 Frankfurt\nBackup-Bucket" as s3 #EAF7EA
+}
+
+' ---------------------------------------------------------------- Eingehend
+inet --> hfw : HTTPS 443 · HTTP 80 (Redirect)\nSSH 22 (Admin)
+gha  --> hfw : SSH 22\n(Benutzer deploy)
+hfw  --> sshd : 22/tcp
+hfw  --> traefik : 80, 443/tcp\n(einzige veröffentlichte Ports)
+sshd --> deploy : fest zugeordneter\nBefehl
+
+' ---------------------------------------------------------------- Intern
+traefik   --> app : HTTP\nNetz **proxy**
+traefik   --> sockproxy : HTTP 2375, nur GET\nNetz **socket** (internal)
+sockproxy --> dockerd : docker.sock\n(read-only)
+deploy    --> dockerd : docker.sock\n(compose pull + up)
+backup    --> dockerd : docker.sock\n(Datenbank-Dump)
+app       --> appdb : Netz **<anwendung>-db**\n(internal)
+bot       --> mysql : MySQL 3306\nNetz **bot-db** (internal)
+
+traefik -- v_acme
+mysql   -- v_mysql
+
+' ---------------------------------------------------------------- Ausgehend
+gha     .[norank].> reg : HTTPS 443\n(Image push)
+dockerd ..> reg : HTTPS 443\n(Image pull)
+traefik ..> le : HTTPS 443 (ACME)
+bot     ..> tg : HTTPS 443 (Long Polling)\nNetz **bot-egress**
+backup  ..> s3 : HTTPS 443\n(verschlüsselt mit restic)
+
+' ---------------------------------------------------------------- Legende
+legend bottom left
+  |= Linie |= Bedeutung |
+  | durchgezogen mit Pfeil | eingehender oder interner Aufruf (Pfeil zeigt zum Server) |
+  | gestrichelt | ausgehende Verbindung ins Internet |
+  | ohne Pfeil | eingehängtes Volume |
+
+  |= Docker-Netz |= Typ |= Teilnehmer |= Internet |
+  | proxy | bridge | traefik, alle Web-Anwendungen | ausgehend |
+  | socket | bridge, internal | traefik, socket-proxy | nein |
+  | <anwendung>-db | bridge, internal | Anwendung, ihre Datenbank | nein |
+  | bot-db | bridge, internal | telegram-bot, mysql | nein |
+  | bot-egress | bridge | telegram-bot | ausgehend |
+
+  Rot: Firewall · Blau: Container · Gelb: persistente Daten · Grün: außerhalb des Servers · Grau: Dienst auf dem Host
+endlegend
+@enduml

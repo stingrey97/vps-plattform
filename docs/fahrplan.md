@@ -1,0 +1,251 @@
+# Fahrplan: Neuaufbau des VPS
+
+Stand: 10.12.2026 · Status: Phase 0 in Arbeit (Repository, ADRs und Diagramm stehen, Abnahme des Diagramms offen)
+
+## Ziel
+
+Ein frisch installierter, minimal und sicher konfigurierter Debian-Server als Plattform:
+Traefik routet alles über HTTPS, und Anwendungen kommen ausschließlich per CI/CD auf den Server.
+Der Aufbau ist als Code und Dokumentation nachvollziehbar.
+
+## Umfang
+
+**Teil dieses Plans:** Betriebssystem, SSH, Firewall, Docker, Traefik, der Deployweg für CI/CD,
+Backup der Plattform, Dokumentation.
+
+**Nicht Teil dieses Plans:** die Anwendungen selbst. Portfolio, Demos, Testumgebungen und der
+überarbeitete Telegram-Bot kommen später über die Pipeline.
+
+**Vom alten Server wird keine Konfiguration übernommen.** Einzige Ausnahme sind die Daten des
+Telegram-Bots: Er wird benutzt und kommt deshalb gleich nach Docker zurück, in einem neu
+geschriebenen Stack, mit der Datenbank aus der Sicherung. Updates des Bots laufen danach nur noch
+über die Pipeline.
+
+## Rahmenbedingungen
+
+- 1 vCPU, 1 GB RAM, dazu **8 GiB Swap**. Ausgelegt auf ein bis zwei gleichzeitige Nutzer.
+- Nur die Host-Firewall (nftables). Die Strato-Firewall wird abgeschaltet, aber erst, wenn die
+  Host-Firewall von außen geprüft ist.
+- Nur HTTPS nach außen, Port 80 leitet um.
+- Kein manuelles Deployment: Anwendungen werden von der Pipeline ausgerollt.
+
+## Ist-Stand
+
+- **Server:** Debian 13, Docker 29, drei Container (Traefik, Telegram-Bot, MySQL). Keine
+  Host-Firewall, Login als root.
+- **Sicherung:** `backups/2026-12-08_1345` (vollständig, mit Images). Probe-Restore der
+  Bot-Datenbank bestanden. Bisher nur eine Kopie auf dem Mac.
+- **DNS** (bei Strato): `terzenbach.com`, `www` und `test` zeigen auf den VPS. Kein Wildcard,
+  kein CAA-Eintrag. Mail (MX) läuft bei Strato und ist nicht betroffen.
+- **SSH auf dem Mac:** ein Schlüssel `~/.ssh/id_ed25519_vps`, ein Eintrag `vps` (User root),
+  drei Zeilen in `known_hosts`, der Schlüssel liegt im Agent.
+
+## Entscheidungen
+
+Die Empfehlung gilt, solange du nichts anderes sagst.
+
+| Nr. | Frage | Empfehlung |
+|---|---|---|
+| E1 | Server-Setup als Code: Ansible oder Shell-Skript? | **Ansible.** Läuft vom Mac, auf dem Server ist nichts zu installieren, ein Neuaufbau ist ein Befehl. |
+| E2 | Repository öffentlich auf GitHub? | **Ja**, ohne Backups, Secrets nur verschlüsselt. Erst veröffentlichen, wenn der Server steht. |
+| E3 | Secrets im Repository? | **Verschlüsselt mit SOPS und age.** Der Schlüssel liegt nur auf dem Mac. |
+| E4 | Deployweg | **GitHub Actions baut das Image, legt es in die GitHub-Registry, und meldet sich per SSH als eigener Benutzer `deploy` an.** Dieser Benutzer darf genau einen Befehl ausführen: einen Stack aktualisieren. Auf dem Server wird nie gebaut. |
+| E5 | Namensschema | `terzenbach.com` und `www` fürs Portfolio, `<name>.terzenbach.com` je Anwendung, `test.terzenbach.com` für Testumgebungen. Dazu ein Wildcard-Eintrag im DNS, damit neue Anwendungen keinen DNS-Schritt brauchen. |
+| E6 | Name des Admin-Benutzers | **Entschieden:** `vterzenbach`. |
+| E7 | Zweite Kopie der Sicherung und späterer Backups | **Entschieden:** tägliche Backups automatisch vom Server nach **AWS S3** (Frankfurt), verschlüsselt mit restic, mit harter Kostengrenze von 20 Dollar je Projekt. Details siehe unten. Die Archiv-Sicherung des alten Servers geht in Phase 1 verschlüsselt nach iCloud Drive. |
+| E8 | Telegram-Bot bis zum Rework | **Entschieden:** läuft übergangsweise weiter und kommt so schnell wie möglich zurück (Phase 4). |
+| E9 | Datenbank des Bots: im Stack oder zentral? | **Im Stack.** Begründung siehe unten. |
+
+### E7: Tägliche Backups nach AWS S3
+
+Ein Zeitplan auf dem Server sichert jede Nacht die Bot-Datenbank, `/opt/stacks` und die Volumes.
+
+- **Ziel:** ein S3-Bucket in der Region Frankfurt (`eu-central-1`). Die Bot-Datenbank enthält
+  Daten von Telegram-Nutzern, deshalb bleibt der Speicherort in der EU.
+- **Verschlüsselung:** restic verschlüsselt auf dem Server. Bei AWS liegen nur verschlüsselte
+  Blöcke. Das Kennwort liegt auf dem Server (nur für root lesbar) und zusätzlich bei dir, sonst
+  ist kein Restore möglich.
+- **Zugang:** ein eigener IAM-Benutzer, dessen Schlüssel nur diesen einen Bucket erreicht.
+- **Schutz vor Löschen:** Versionierung und Object Lock.
+- **Aufbewahrung:** 7 tägliche, 4 wöchentliche und 6 monatliche Stände.
+- **Fehlschläge:** Ein Backup, das ausfällt, meldet sich.
+
+**Kosten und Kostengrenze** (Stand 10.12.2026):
+
+- Erwartete Kosten für das Backup: unter 10 Cent im Monat (Schätzung bei unter 1 GB).
+- Das Startguthaben von 100 bis 200 Dollar deckt das im ersten Jahr ab.
+- Harte Grenze über ein Spend Limit: Mindestbetrag 20 Dollar je Projekt, vor Steuern. Sie gibt es
+  nur im bezahlten Konto.
+- **Zwei Projekte:** eines nur für das Backup, eines zum Ausprobieren, jedes mit eigener Grenze.
+  Wird die Grenze erreicht, pausiert AWS das Projekt und löscht dessen Daten nach 90 Tagen. Ein
+  Versehen beim Ausprobieren darf deshalb das Backup-Projekt nicht treffen.
+- Das Konto wird vor dem ersten produktiven Backup auf den bezahlten Plan umgestellt. Das
+  Gratis-Konto würde sonst nach sechs Monaten geschlossen, und das Backup-Ziel wäre weg.
+
+Noch zu prüfen in Phase 7: ob das Startguthaben nach der Umstellung erhalten bleibt und was eine
+Pause für S3-Buckets genau bedeutet. Die Dokumentation von AWS sagt zu Letzterem nichts.
+
+Dein Anteil: AWS-Konto anlegen, das Hauptkonto mit einem zweiten Faktor absichern und danach
+nicht mehr für die tägliche Arbeit benutzen.
+
+### E9: Datenbank im Stack
+
+Jede Anwendung bringt ihre eigene Datenbank im eigenen Stack mit.
+
+- Die Datenbank ist nur im internen Netz des Stacks erreichbar, mit eigenen Zugangsdaten.
+- Version, Upgrade, Backup und Restore betreffen genau eine Anwendung.
+- Ein Stack lässt sich komplett entfernen, ohne Reste in einer gemeinsamen Datenbank.
+- Es entspricht dem Grundsatz „eine Datenbank je Dienst“ aus der Microservice-Architektur.
+
+Für eine zentrale Datenbank spricht nur der geringere Speicherbedarf, sobald mehrere Anwendungen
+eine brauchen. Heute gibt es eine einzige. Die Frage stellt sich erst wieder, wenn die dritte
+oder vierte Datenbank dazukommt.
+
+## Phasen
+
+Jede Phase endet mit einem prüfbaren Ergebnis. Erst wenn es erfüllt ist, beginnt die nächste.
+
+### Phase 0: Fundament im Projekt
+
+| Schritt | Wer |
+|---|---|
+| Entscheidungen E1 bis E9 treffen | du (erledigt) |
+| Git-Repository anlegen, `backups/` und Secrets ausschließen | Claude |
+| Ordnerstruktur: `ansible/`, `docs/adr`, `docs/runbooks`, `docs/architektur` | Claude |
+| Entscheidungen als ADRs festhalten (Firewall, Traefik, Ansible, Secrets, Deployweg) | Claude |
+| Diagramm auf den neuen Umfang umstellen: ohne Strato-Firewall, mit Deployweg und Platz für Anwendungen | Claude |
+
+**Fertig, wenn:** das Repository steht, das Diagramm abgenommen ist und kein Secret im Verlauf liegt.
+
+### Phase 1: Vorbereiten
+
+Ziel: Alles ist getestet, bevor der alte Server gelöscht wird.
+
+| Schritt | Wer |
+|---|---|
+| Neuen SSH-Schlüssel mit Passphrase erzeugen, Passphrase im macOS-Schlüsselbund ablegen | du (Befehle von Claude) |
+| Archiv-Sicherung verschlüsselt nach iCloud Drive kopieren | gemeinsam |
+| Ansible-Playbooks für Phase 2 bis 6 schreiben, dazu den neuen Stack für den Bot | Claude |
+| Alles gegen eine lokale Debian-13-VM proben, einschließlich Einspielen der Bot-Datenbank | Claude |
+
+**Fertig, wenn:** die Probe in der VM fehlerfrei und wiederholbar durchläuft, der Bot dort mit
+den gesicherten Daten startet und die Archiv-Sicherung an zwei Orten liegt.
+
+Bereits geklärt: Die Strato-Konsole als Notfallzugang gibt es. Bei der Neuinstallation wird ein
+öffentlicher SSH-Schlüssel hinterlegt, ein Root-Passwort für SSH gibt es also gar nicht erst.
+
+### Phase 2: Neuinstallation und Grundhärtung
+
+Ziel: Ein frisches Debian 13, das nur noch per Schlüssel als `vterzenbach` erreichbar ist.
+Ab hier ist der Bot offline, bis Phase 4 fertig ist. Die Phasen 2 bis 4 laufen deshalb an einem
+Stück.
+
+| Schritt | Wer |
+|---|---|
+| Bot stoppen, letzte Sicherung ziehen, Probe-Restore | Claude |
+| Strato-Firewall auf 22, 80, 443 stellen, Server neu installieren, dabei den neuen öffentlichen Schlüssel hinterlegen | du |
+| Host-Key gegen die Strato-Konsole prüfen, erster Login | gemeinsam |
+| Benutzer `vterzenbach` mit sudo, Root-Login und Passwort-Login aus | Claude (Ansible) |
+| nftables: alles zu außer 22 (mit Rate-Limit), 80, 443, ICMP; IPv4 und IPv6 | Claude (Ansible) |
+| Swapfile 8 GiB, automatische Sicherheitsupdates, Log-Limit, Zeitabgleich, LLMNR aus | Claude (Ansible) |
+| Nur nötige Pakete, keine ungenutzten Dienste | Claude (Ansible) |
+| Zweite SSH-Sitzung testet den neuen Zugang, bevor die erste schließt | gemeinsam |
+| Alte Zugänge vom Mac entfernen: alter Schlüssel, Agent, Schlüsselbund, `known_hosts`, alter `config`-Eintrag | Claude, nach deiner Freigabe |
+
+**Fertig, wenn:** Login nur noch als `vterzenbach` mit dem neuen Schlüssel klappt, root und
+Passwort abgewiesen werden und ein Portscan von außen nur 22, 80 und 443 zeigt.
+
+### Phase 3: Docker-Plattform
+
+Ziel: Docker läuft so, dass jede Anwendung nach demselben Muster dazukommt.
+
+| Schritt | Wer |
+|---|---|
+| Docker aus dem offiziellen Repository, `daemon.json` mit Log-Rotation und `live-restore` | Claude (Ansible) |
+| Firewall-Regeln für Docker, damit nur bewusst veröffentlichte Ports erreichbar sind | Claude (Ansible) |
+| Ablage `/opt/stacks/<anwendung>` mit festen Rechten, Secrets nur für root lesbar | Claude (Ansible) |
+| Netz `proxy` anlegen | Claude (Ansible) |
+
+**Fertig, wenn:** ein Testcontainer mit veröffentlichtem Port 8080 von außen **nicht** erreichbar ist.
+
+### Phase 4: Telegram-Bot zurück
+
+Ziel: Der Bot läuft wieder, in einem neu geschriebenen Stack, mit den Daten aus der Sicherung.
+
+| Schritt | Wer |
+|---|---|
+| Stack `telegram-bot`: Bot und MySQL, Datenbank nur im internen Netz, beide Images per Digest auf den heutigen Stand festgelegt | Claude |
+| Neue Datenbank-Passwörter; das Telegram-Token kommt aus der Sicherung und liegt verschlüsselt im Repository | Claude |
+| Dump einspielen, Prüfsummen mit der Sicherung vergleichen | Claude |
+| Bot im Chat testen | du |
+
+**Fertig, wenn:** die Prüfsummen stimmen und der Bot antwortet. Der Bot braucht Traefik nicht,
+deshalb kommt er vor Phase 5 zurück.
+
+### Phase 5: Traefik
+
+Ziel: Ein schlanker, sicherer Einstiegspunkt, an den sich Anwendungen per Label anhängen.
+
+| Schritt | Wer |
+|---|---|
+| Stack `edge`: Traefik mit fester Version, Docker-Zugriff nur über lesenden Socket-Proxy | Claude |
+| HTTP leitet auf HTTPS um, TLS ab 1.2, HSTS, Sicherheits-Header als gemeinsame Middleware | Claude |
+| Zertifikate von Let's Encrypt, erst gegen deren Testsystem, dann produktiv | Claude |
+| Dashboard nicht öffentlich, nur über SSH-Tunnel | Claude |
+| DNS: Wildcard-Eintrag und CAA für Let's Encrypt | du |
+| Strato-Firewall abschalten, danach Portscan von außen | du, dann Claude |
+
+**Fertig, wenn:** ein Minimal-Dienst über HTTPS mit gültigem Zertifikat antwortet, ein unbekannter
+Hostname 404 liefert und der Portscan nach dem Abschalten unverändert ist.
+
+### Phase 6: Deployweg für CI/CD
+
+Ziel: Eine Anwendung kommt per Push auf den Server, ohne dass sich jemand anmeldet.
+
+| Schritt | Wer |
+|---|---|
+| Benutzer `deploy` mit eigenem Schlüssel, der nur den Befehl „Stack aktualisieren“ ausführen darf | Claude (Ansible) |
+| Deploy-Skript: prüft den Stack-Namen, holt das Image, startet neu, meldet das Ergebnis | Claude |
+| Zugriff des Servers auf die GitHub-Registry, nur lesend | gemeinsam |
+| Vorlage für Anwendungen: `Dockerfile`, `compose.yaml` mit Traefik-Labels, Workflow für GitHub Actions | Claude |
+| Beispiel-Anwendung in eigenem Repository, einmal komplett per Push ausgerollt | gemeinsam |
+| Rückweg: vorherige Version per Pipeline wieder ausrollen | Claude |
+| Repository des Bots an die Pipeline anschließen, ab dann keine Änderung mehr von Hand | gemeinsam |
+
+**Fertig, wenn:** ein Push in die Beispiel-Anwendung nach wenigen Minuten unter
+`test.terzenbach.com` sichtbar ist und der `deploy`-Schlüssel nachweislich keine Shell bekommt.
+
+### Phase 7: Betrieb
+
+Ziel: Der Server pflegt und sichert sich selbst.
+
+| Schritt | Wer |
+|---|---|
+| Tägliches, verschlüsseltes Backup der Bot-Datenbank, von `/opt/stacks` und der Volumes (Weg laut E7) | Claude |
+| Externer Verfügbarkeits-Check | gemeinsam |
+| Automatische Hinweise auf neue Versionen von Traefik und Basis-Images | Claude |
+
+**Fertig, wenn:** ein Backup von gestern am zweiten Ort liegt und sich zurückspielen lässt.
+
+### Phase 8: Dokumentation abschließen
+
+Ziel: Ein Fremder versteht in zehn Minuten, was hier läuft und warum.
+
+| Schritt | Wer |
+|---|---|
+| README mit Diagramm, Überblick und Verweis auf die ADRs | Claude |
+| Runbooks: Neuaufbau, Anwendung anlegen, Backup und Restore, Notfallzugang | Claude |
+| Repository veröffentlichen, vorher Verlauf auf Secrets prüfen | gemeinsam |
+
+**Fertig, wenn:** der Server sich allein aus dem Repository neu aufbauen lässt.
+
+## Was schiefgehen kann
+
+| Risiko | Gegenmaßnahme |
+|---|---|
+| Aussperren per Firewall oder sshd | zweite Sitzung offen halten, Strato-Konsole vorher geprüft |
+| Server zwischen Installation und Härtung offen | Strato-Firewall bleibt bis Ende Phase 5 an |
+| Der `deploy`-Schlüssel bei GitHub wird missbraucht | er darf nur Stacks aktualisieren, keine Shell, kein sudo |
+| Secrets landen im öffentlichen Repository | SOPS von Anfang an, Prüfung des Verlaufs vor der Veröffentlichung |
+| Bot-Daten gehen verloren | Bot vor der letzten Sicherung stoppen, Probe-Restore vor dem Löschen, Sicherung an zwei Orten, Prüfsummen nach dem Einspielen |
+| Bot ist länger offline als geplant | Phasen 2 bis 4 vorher komplett in der VM proben |

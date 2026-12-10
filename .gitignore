@@ -1,0 +1,25 @@
+# Sicherungen des alten Servers: enthalten Secrets im Klartext (API-Key, Passwörter, SSH-Host-Keys)
+/backups/
+
+# Secrets werden nur verschlüsselt eingecheckt (SOPS + age, Dateien *.sops.yaml).
+# Alles, was nach Klartext-Secret aussieht, bleibt draußen.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+keys.txt
+age.txt
+.vault-pass*
+id_ed25519*
+id_rsa*
+secrets/
+
+# Ansible
+*.retry
+ansible/.facts/
+
+# Lokales
+.DS_Store
+.vagrant/
+*.log
