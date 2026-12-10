@@ -1,0 +1,25 @@
+# Verwaltet von Ansible (Rolle base). Nicht von Hand ändern.
+# Der Dateiname beginnt mit 00, weil bei sshd die erste Angabe gilt.
+
+PermitRootLogin no
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AuthenticationMethods publickey
+AllowUsers {{ (ssh_allow_users + ssh_allow_users_extra) | join(' ') }}
+
+# Schlüsselaustausch nur mit Verfahren, die auch einem Quantencomputer standhalten sollen:
+# Mitgeschnittener Verkehr bleibt dann später unlesbar. Das erste Verfahren ist der Standard
+# aktueller Clients, die beiden anderen decken ältere ab (OpenSSH 8.5 bis 9.8, etwa in CI).
+KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
+
+MaxAuthTries 3
+LoginGraceTime 30
+ClientAliveInterval 120
+ClientAliveCountMax 2
+
+X11Forwarding no
+AllowAgentForwarding no
+PermitTunnel no
+# Lokale Weiterleitung bleibt erlaubt: So wird das Traefik-Dashboard erreicht.
+AllowTcpForwarding local

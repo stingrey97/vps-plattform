@@ -1,0 +1,5 @@
+#!/bin/sh
+# Bricht den Commit ab, wenn in den vorgemerkten Änderungen ein Secret im Klartext steht.
+# Einmalig aktivieren mit:  git config core.hooksPath .githooks
+command -v gitleaks >/dev/null || { echo "gitleaks fehlt (brew install gitleaks)" >&2; exit 1; }
+exec gitleaks git --pre-commit --staged --redact --no-banner

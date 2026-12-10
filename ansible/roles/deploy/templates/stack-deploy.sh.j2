@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Verwaltet von Ansible (Rolle deploy). Nicht von Hand ändern.
+#
+# Aktualisiert einen freigegebenen Stack auf ein bestimmtes Image.
+# Das ist der einzige Befehl, den der Benutzer {{ deploy_user }} ausführen kann. Der Aufruf kommt
+# über SSH an und hat genau eine Form:
+#
+#   <stack> sha256:<digest>
+#
+# Aus welcher Registry und welchem Repository das Image kommt, legt der Server fest
+# (/etc/stack-deploy/<stack>). Der Aufrufer bestimmt nur, welche Version davon läuft.
+#
+# Endet mit 0, wenn die neue Version läuft. Startet sie nicht, läuft danach wieder die vorherige.
+
+set -euo pipefail
+umask 077
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+readonly STACKS={{ stacks_dir }}
+readonly FREIGABEN=/etc/stack-deploy
+readonly WARTEZEIT=120
+
+melde() {
+  logger --tag stack-deploy -- "$*"
+  printf '%s\n' "$*"
+}
+
+abbruch() {
+  local status=$1
+  shift
+  logger --tag stack-deploy --priority user.err -- "$*"
+  printf 'Fehler: %s\n' "$*" >&2
+  exit "$status"
+}
+
+anfrage=${SSH_ORIGINAL_COMMAND:-}
+muster='^([a-z0-9][a-z0-9-]{0,39}) (sha256:[0-9a-f]{64})$'
+if [[ ! $anfrage =~ $muster ]]; then
+  logger --tag stack-deploy --priority user.warning -- "Abgewiesen: $(printf '%q' "${anfrage:0:120}")"
+  printf 'Aufruf: <stack> sha256:<digest>\n' >&2
+  exit 64
+fi
+stack=${BASH_REMATCH[1]}
+digest=${BASH_REMATCH[2]}
+
+if [[ ! -f $FREIGABEN/$stack || ! -f $STACKS/$stack/compose.yaml ]]; then
+  abbruch 65 "Der Stack '$stack' ist nicht für Deployments freigegeben."
+fi
+image="$(<"$FREIGABEN/$stack")@$digest"
+
+cd "$STACKS/$stack"
+exec 9>"/run/lock/stack-deploy-$stack.lock"
+flock --nonblock 9 || abbruch 75 "Für '$stack' läuft bereits ein Deployment."
+
+vorher=""
+if [[ -f .env ]]; then
+  vorher=$(<.env)
+fi
+
+melde "$stack: hole $image"
+IMAGE=$image docker compose pull --quiet \
+  || abbruch 69 "$stack: Das Image $image lässt sich nicht abrufen. Es läuft weiter die bisherige Version."
+
+printf 'IMAGE=%s\n' "$image" > .env
+if docker compose up --detach --wait --wait-timeout "$WARTEZEIT" --remove-orphans; then
+  # Das abgelöste Image wird nicht mehr gebraucht. Der Rückweg holt es bei Bedarf neu.
+  if [[ -n $vorher && $vorher != "IMAGE=$image" ]]; then
+    docker image rm "${vorher#IMAGE=}" > /dev/null 2>&1 || true
+  fi
+  melde "$stack: läuft mit $image"
+  exit 0
+fi
+
+# Die neue Version ist nicht gestartet: zurück auf den Stand davor.
+if [[ -n $vorher ]]; then
+  printf '%s\n' "$vorher" > .env
+  docker compose up --detach --wait --wait-timeout "$WARTEZEIT" --remove-orphans || true
+  docker image rm "$image" > /dev/null 2>&1 || true
+  abbruch 70 "$stack: $image ist nicht gestartet. Es läuft wieder die vorherige Version."
+fi
+docker compose down || true
+rm -f .env
+docker image rm "$image" > /dev/null 2>&1 || true
+abbruch 70 "$stack: $image ist nicht gestartet. Eine vorherige Version gab es nicht."

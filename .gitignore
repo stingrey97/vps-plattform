@@ -23,3 +23,6 @@ ansible/.facts/
 .DS_Store
 .vagrant/
 *.log
+
+# Wegwerf-Schlüssel für den Deployweg in der Test-VM
+/ansible/test/.deploy-key*

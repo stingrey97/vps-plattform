@@ -1,0 +1,32 @@
+# Lokale Test-VM (Lima), siehe ansible/test/vm.sh
+all:
+  hosts:
+    vps-test:
+      ansible_host: 127.0.0.1
+      ansible_port: 60022
+      ansible_ssh_private_key_file: "{{ lookup('env', 'HOME') }}/.lima/_config/user"
+      # Die VM wird laufend neu erzeugt, ihr Host-Key wechselt jedes Mal.
+      ansible_ssh_common_args: "-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o IdentitiesOnly=yes"
+
+      # --- Abweichungen vom echten Server ---
+      # Der Schlüssel, den Lima in die VM legt, spielt die Rolle des neuen Admin-Schlüssels.
+      admin_ssh_public_key_file: "{{ lookup('env', 'HOME') }}/.lima/_config/user.pub"
+      # Lima braucht seinen eigenen Benutzer weiter für die Verwaltung der VM.
+      ssh_allow_users_extra: ["{{ lookup('env', 'USER') }}"]
+      # eth0: Netz von Lima (SSH), lima0: Netz, über das der Mac die VM direkt erreicht.
+      firewall_wan_interfaces: [eth0, lima0]
+      swap_size_mb: 512
+      # Der echte Bot läuft noch auf dem alten Server. Zwei Instanzen mit demselben Token
+      # würden sich gegenseitig die Nachrichten wegnehmen, deshalb startet hier nur die Datenbank.
+      telegram_bot_enabled: false
+
+      # Die VM ist aus dem Internet nicht erreichbar, Let's Encrypt könnte nichts prüfen.
+      # Traefik antwortet hier mit seinem selbst erzeugten Zertifikat.
+      traefik_acme_enabled: false
+      # Wegwerf-Schlüssel aus ansible/test/vm.sh, spielt die Rolle des Pipeline-Schlüssels.
+      deploy_ssh_public_keys:
+        - "{{ lookup('ansible.builtin.file', playbook_dir ~ '/test/.deploy-key.pub') }}"
+      app_stacks:
+        - name: whoami
+          image: traefik/whoami
+          host: whoami.test.internal

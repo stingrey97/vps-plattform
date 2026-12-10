@@ -1,0 +1,165 @@
+# Grundzustand des Betriebssystems: aktuell, minimal, nur per Schlüssel erreichbar.
+
+- name: Paketlisten sind aktuell, alle Updates eingespielt
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    upgrade: dist
+
+- name: Grundpakete sind installiert
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - nftables
+      - python3-debian
+      - systemd-timesyncd
+      - unattended-upgrades
+    state: present
+    install_recommends: false
+
+# --- SSH ----------------------------------------------------------------------
+
+- name: sshd ist gehärtet
+  ansible.builtin.template:
+    src: sshd-haertung.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-haertung.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: sshd -t -f %s
+  notify: sshd neu laden
+
+- name: root hat keinen SSH-Schlüssel mehr
+  ansible.builtin.file:
+    path: /root/.ssh/authorized_keys
+    state: absent
+
+- name: root hat kein gültiges Passwort
+  ansible.builtin.user:
+    name: root
+    password_lock: true
+
+- name: Notfall-Passwort des Admin-Benutzers für die Konsole des Anbieters ist gesetzt
+  ansible.builtin.user:
+    name: "{{ admin_user }}"
+    password: "{{ admin_password_hash }}"
+  when: admin_password_hash is defined
+  no_log: true
+
+# --- Swap ---------------------------------------------------------------------
+
+- name: Größe des vorhandenen Swapfiles ermitteln
+  ansible.builtin.stat:
+    path: /swapfile
+  register: base_swapfile
+
+- name: Swapfile anlegen
+  when: not base_swapfile.stat.exists or base_swapfile.stat.size != swap_size_mb * 1024 * 1024
+  block:
+    - name: Altes Swapfile abschalten
+      ansible.builtin.command: swapoff /swapfile
+      when: base_swapfile.stat.exists
+      failed_when: false
+      changed_when: true
+
+    - name: Altes Swapfile entfernen
+      ansible.builtin.file:
+        path: /swapfile
+        state: absent
+
+    - name: Swapfile mit {{ swap_size_mb }} MiB erzeugen
+      ansible.builtin.command: "dd if=/dev/zero of=/swapfile bs=1M count={{ swap_size_mb }} status=none"
+      args:
+        creates: /swapfile
+
+    - name: Swapfile ist nur für root lesbar
+      ansible.builtin.file:
+        path: /swapfile
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Swapfile formatieren
+      ansible.builtin.command: mkswap /swapfile
+      changed_when: true
+
+    - name: Swapfile einschalten
+      ansible.builtin.command: swapon /swapfile
+      changed_when: true
+
+- name: Swapfile steht in der fstab
+  ansible.posix.mount:
+    path: none
+    src: /swapfile
+    fstype: swap
+    opts: sw
+    state: present
+
+# --- Pflege -------------------------------------------------------------------
+
+- name: Sicherheitsupdates laufen automatisch
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/apt/apt.conf.d/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - 20auto-upgrades
+    - 52unattended-upgrades-local
+
+- name: Verzeichnis für journald-Einstellungen existiert
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Journal ist in der Größe begrenzt
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/10-groesse.conf
+    content: |
+      [Journal]
+      SystemMaxUse={{ journald_max_use }}
+    owner: root
+    group: root
+    mode: "0644"
+  notify: journald neu starten
+
+- name: Zeitabgleich läuft
+  ansible.builtin.systemd_service:
+    name: systemd-timesyncd
+    enabled: true
+    state: started
+
+# --- Namensauflösung ----------------------------------------------------------
+
+- name: Prüfen, ob systemd-resolved installiert ist
+  ansible.builtin.stat:
+    path: /etc/systemd/resolved.conf
+  register: base_resolved
+
+- name: LLMNR und mDNS sind abgeschaltet
+  when: base_resolved.stat.exists
+  block:
+    - name: Verzeichnis für resolved-Einstellungen existiert
+      ansible.builtin.file:
+        path: /etc/systemd/resolved.conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: resolved lauscht nicht auf LLMNR und mDNS
+      ansible.builtin.copy:
+        dest: /etc/systemd/resolved.conf.d/10-kein-llmnr.conf
+        content: |
+          [Resolve]
+          LLMNR=no
+          MulticastDNS=no
+        owner: root
+        group: root
+        mode: "0644"
+      notify: resolved neu starten

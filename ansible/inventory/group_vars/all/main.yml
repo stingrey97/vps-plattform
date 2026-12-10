@@ -1,0 +1,65 @@
+# Einstellungen für alle Server. Secrets stehen verschlüsselt in ansible/secrets.sops.yaml.
+
+# --- Zugang -------------------------------------------------------------------
+admin_user: vterzenbach
+# Öffentlicher Teil des Admin-Schlüssels auf dem Mac
+admin_ssh_public_key_file: "{{ lookup('env', 'HOME') }}/.ssh/id_ed25519_vps_2026.pub"
+# Wer sich per SSH anmelden darf
+ssh_allow_users: ["{{ admin_user }}", "{{ deploy_user }}"]
+ssh_allow_users_extra: []
+
+# --- System -------------------------------------------------------------------
+swap_size_mb: 8192
+journald_max_use: 200M
+# Sicherheitsupdates laufen automatisch. Verlangt ein Update einen Neustart,
+# startet der Server zur genannten Zeit (UTC) neu.
+unattended_reboot: true
+unattended_reboot_time: "04:00"
+
+# --- Firewall -----------------------------------------------------------------
+# Ports, die aus dem Internet erreichbar sind, zusätzlich zu SSH
+firewall_public_tcp_ports: [80, 443]
+firewall_ssh_rate: 10/minute
+firewall_ssh_burst: 10
+# Schnittstellen zum Internet. Standard: die mit der Default-Route.
+firewall_wan_interfaces: ["{{ ansible_facts['default_ipv4']['interface'] }}"]
+
+# --- Docker -------------------------------------------------------------------
+stacks_dir: /opt/stacks
+docker_log_max_size: 10m
+docker_log_max_file: "3"
+docker_proxy_network: proxy
+
+# --- Traefik ------------------------------------------------------------------
+# Feste Versionen, per Digest festgelegt. Bewusst anheben, nicht nebenbei.
+traefik_image: traefik:v3.8.1@sha256:e7db1d52872c35deece0a5094549bd49ff8f63f940b88b92b9fc6a48a80c729a
+traefik_socket_proxy_image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
+# Zertifikate von Let's Encrypt. "staging" ist deren Testsystem: gleicher Ablauf,
+# großzügige Limits, aber Zertifikate, denen kein Browser traut. Für den Betrieb: production.
+traefik_acme_enabled: true
+traefik_acme_ca: staging
+traefik_acme_ca_servers:
+  staging: https://acme-staging-v02.api.letsencrypt.org/directory
+  production: https://acme-v02.api.letsencrypt.org/directory
+# Freiwillig. Let's Encrypt verschickt keine Ablaufwarnungen mehr.
+traefik_acme_email: ""
+
+# --- Deployweg ----------------------------------------------------------------
+deploy_user: deploy
+# Öffentliche Schlüssel der Pipelines. Der private Teil liegt nur als Secret bei GitHub.
+deploy_ssh_public_keys: []
+# Stacks, die per Pipeline aktualisiert werden dürfen. Die Compose-Datei liegt unter
+# stacks/<name>/compose.yaml.j2. "image" ist das Repository ohne Tag: Welche Version
+# läuft, bestimmt die Pipeline per Digest.
+#   - name: whoami
+#     image: traefik/whoami
+#     host: whoami.terzenbach.com
+app_stacks: []
+
+# --- Telegram-Bot -------------------------------------------------------------
+# Beide Images sind per Digest auf den Stand des alten Servers vom 08.12.2026 festgelegt.
+telegram_bot_image: stingrey97/telegram-tape-bot@sha256:f9941767934ca17f379fe78f0632a702d6bc751ead8b8a06aeebbdc25876b3ea
+telegram_bot_mysql_image: mysql:8.0.46@sha256:d0304ed9fdb64a3f6c7ad11a5fb4f13abfc10e6dfa3f288d652e7320c34df7f9
+telegram_bot_db_name: tape_bot_db
+telegram_bot_db_user: tape_bot_user
+telegram_bot_enabled: true

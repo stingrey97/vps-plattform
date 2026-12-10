@@ -1,0 +1,5 @@
+# Der echte Server. Adresse, Benutzer und Schlüssel stehen in ~/.ssh/config unter "Host vps".
+all:
+  hosts:
+    vps:
+      ansible_host: vps

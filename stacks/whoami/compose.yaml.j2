@@ -1,0 +1,28 @@
+# Minimal-Dienst, der zeigt, was bei ihm ankommt. Dient als Probe für Traefik und den
+# Deployweg und als Muster für eigene Stacks.
+#
+# Zwei Dinge kommen von außen:
+#   item.host   Hostname, aus app_stacks im Inventar (beim Schreiben durch Ansible)
+#   IMAGE       das Image samt Digest, vom Deploy-Skript in .env eingetragen
+name: whoami
+
+services:
+  app:
+    image: ${IMAGE:?wird vom Deploy-Skript gesetzt}
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    networks:
+      - proxy
+    labels:
+      # Mehr braucht eine Anwendung nicht: HTTPS, Zertifikat und Sicherheits-Header
+      # hängen am Einstiegspunkt von Traefik.
+      traefik.enable: "true"
+      traefik.http.routers.whoami.rule: Host(`{{ item.host }}`)
+      traefik.http.services.whoami.loadbalancer.server.port: "80"
+
+networks:
+  proxy:
+    name: {{ docker_proxy_network }}
+    external: true

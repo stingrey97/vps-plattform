@@ -1,0 +1,61 @@
+# Docker Engine aus dem offiziellen Repository, ohne Build-Werkzeuge:
+# Auf dem Server wird nie gebaut, siehe docs/adr/0006.
+
+- name: Paketquelle von Docker ist eingetragen
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: deb
+    uris: https://download.docker.com/linux/debian
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: stable
+    architectures: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}"
+    signed_by: https://download.docker.com/linux/debian/gpg
+  register: docker_repo
+
+- name: Docker Engine und Compose sind installiert
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-compose-plugin
+    state: present
+    install_recommends: false
+    update_cache: "{{ docker_repo is changed }}"
+
+- name: Einstellungen des Docker-Daemons sind gesetzt
+  ansible.builtin.template:
+    src: daemon.json.j2
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Docker neu starten
+
+- name: Docker läuft mit den aktuellen Einstellungen
+  ansible.builtin.meta: flush_handlers
+
+- name: Docker läuft und startet beim Booten
+  ansible.builtin.systemd_service:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Ablage für die Stacks existiert
+  ansible.builtin.file:
+    path: "{{ stacks_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Prüfen, ob das Netz {{ docker_proxy_network }} existiert
+  ansible.builtin.command: "docker network inspect {{ docker_proxy_network }}"
+  register: docker_proxy_net
+  changed_when: false
+  failed_when: false
+
+- name: Netz {{ docker_proxy_network }} für Traefik und die Web-Anwendungen anlegen
+  ansible.builtin.command: "docker network create {{ docker_proxy_network }}"
+  when: docker_proxy_net.rc != 0
+  changed_when: true

@@ -1,0 +1,69 @@
+# Verwaltet von Ansible (Rolle traefik). Nicht von Hand ändern.
+
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+log:
+  level: INFO
+
+accessLog: {}
+
+api:
+  dashboard: true
+
+ping:
+  entryPoint: intern
+
+entryPoints:
+  # Port 80 kennt nur eine Antwort: die Umleitung auf HTTPS.
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+
+  # Alles, was hier ankommt, läuft über TLS und bekommt die Sicherheits-Header.
+  # Eine Anwendung kann beides nicht vergessen.
+  websecure:
+    address: ":443"
+    http:
+      middlewares:
+        - sicherheits-header@file
+{% if traefik_acme_enabled %}
+      tls:
+        certResolver: letsencrypt
+{% else %}
+      tls: {}
+{% endif %}
+
+  # Dashboard und Healthcheck. Der Port ist nur auf dem Server selbst gebunden.
+  intern:
+    address: ":8080"
+
+providers:
+  docker:
+    endpoint: tcp://socket-proxy:2375
+    # Ohne das Label traefik.enable=true wird kein Container veröffentlicht.
+    exposedByDefault: false
+    network: {{ docker_proxy_network }}
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+{% if traefik_acme_enabled %}
+
+certificatesResolvers:
+  letsencrypt:
+    acme:
+{% if traefik_acme_email %}
+      email: {{ traefik_acme_email }}
+{% endif %}
+      caServer: {{ traefik_acme_ca_servers[traefik_acme_ca] }}
+      # Je Zertifizierungsstelle eine eigene Datei: Der Wechsel vom Testsystem
+      # zum produktiven braucht kein Aufräumen.
+      storage: /letsencrypt/acme-{{ traefik_acme_ca }}.json
+      tlsChallenge: {}
+{% endif %}

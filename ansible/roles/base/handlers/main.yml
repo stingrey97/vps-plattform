@@ -1,0 +1,14 @@
+- name: sshd neu laden
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded
+
+- name: journald neu starten
+  ansible.builtin.systemd_service:
+    name: systemd-journald
+    state: restarted
+
+- name: resolved neu starten
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    state: restarted

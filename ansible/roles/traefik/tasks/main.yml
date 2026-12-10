@@ -1,0 +1,46 @@
+# Stack "edge": Traefik als einziger Einstiegspunkt, siehe docs/adr/0004.
+# Traefik liest die Docker-API nur über einen Socket-Proxy, der nichts Schreibendes durchlässt.
+
+- name: Verzeichnisse des Stacks existieren
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  loop:
+    - "{{ stacks_dir }}/edge"
+    - "{{ stacks_dir }}/edge/dynamic"
+
+- name: Statische Konfiguration ist geschrieben
+  ansible.builtin.template:
+    src: traefik.yml.j2
+    dest: "{{ stacks_dir }}/edge/traefik.yml"
+    owner: root
+    group: root
+    mode: "0640"
+
+# Traefik beobachtet diesen Ordner und übernimmt Änderungen ohne Neustart.
+- name: Gemeinsame Regeln (TLS, Sicherheits-Header, Dashboard) sind geschrieben
+  ansible.builtin.template:
+    src: allgemein.yml.j2
+    dest: "{{ stacks_dir }}/edge/dynamic/allgemein.yml"
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Compose-Datei ist geschrieben
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ stacks_dir }}/edge/compose.yaml"
+    owner: root
+    group: root
+    mode: "0640"
+    validate: docker compose -f %s config --quiet
+
+- name: Stack läuft
+  ansible.builtin.command:
+    cmd: docker compose up --detach --wait --remove-orphans
+    chdir: "{{ stacks_dir }}/edge"
+  register: traefik_up
+  changed_when: traefik_up.stderr is search('Created|Started|Recreated|Pulled')

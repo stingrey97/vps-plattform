@@ -12,10 +12,15 @@ einen Zugang zum Server, und dieser Zugang liegt als Secret bei GitHub.
 
 - GitHub Actions baut das Image und legt es in die Registry von GitHub (GHCR).
 - Danach meldet sich die Pipeline per SSH als Benutzer `deploy` an.
-- Dem Schlüssel von `deploy` ist auf dem Server ein einziger Befehl fest zugeordnet: ein Skript,
-  das einen benannten Stack aktualisiert. Eine Shell, Portweiterleitung oder sudo gibt es nicht.
-- Das Skript prüft den Namen des Stacks gegen eine Liste, holt das neue Image und startet den
-  Stack neu.
+- Dem Benutzer `deploy` ist auf dem Server ein einziger Befehl fest zugeordnet: ein Skript, das
+  einen benannten Stack aktualisiert. Eine Shell oder Portweiterleitung gibt es nicht. sudo
+  erlaubt ihm genau dieses eine Skript, ohne Argumente, und nichts sonst.
+- Die Pipeline übergibt zwei Angaben: den Namen des Stacks und den Digest des Images. Das Skript
+  lässt nur diese Form zu und prüft den Namen gegen eine Liste.
+- Aus welchem Repository das Image kommt, legt der Server je Stack fest. Die Pipeline kann also
+  nur eine Version dieses einen Images wählen, kein fremdes Image einschleusen.
+- Wird die neue Version nicht gesund, startet das Skript wieder die vorherige und meldet einen
+  Fehler.
 - Auf dem Server wird nie gebaut.
 
 Betrachtete Alternative: **Der Server holt selbst ab** (Zeitplan oder Werkzeug wie Watchtower).
@@ -25,8 +30,11 @@ Pipeline erfährt nicht, ob das Ausrollen geklappt hat.
 ## Folgen
 
 - Ein Push genügt, um eine Anwendung auszurollen. Die Pipeline meldet Erfolg oder Fehler.
-- Wird der Schlüssel bei GitHub gestohlen, kann der Angreifer nur bereits bekannte Stacks neu
-  starten, aber keine Befehle auf dem Server ausführen.
+- Wird der Schlüssel bei GitHub gestohlen, kann der Angreifer freigegebene Stacks auf eine
+  andere Version desselben Images setzen, aber keine Befehle auf dem Server ausführen. Wer
+  zusätzlich in die Registry schreiben kann, bringt darüber eigenen Code in den Container.
+- Das Skript läuft als root, weil es Docker steuert. Seine Eingabeprüfung ist damit die Stelle,
+  an der die Sicherheit des Deploywegs hängt. Sie ist kurz gehalten und getestet.
 - Der SSH-Port muss für GitHub erreichbar sein. Das ist er ohnehin, siehe
   [0003](0003-ssh-zugang.md).
 - Die Compose-Dateien der Stacks liegen in diesem Repository und kommen über Ansible auf den

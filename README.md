@@ -4,7 +4,7 @@ Ein kleiner Debian-Server, der als Plattform für Portfolio, Demos, Testumgebung
 Telegram-Bot dient. Der gesamte Aufbau liegt als Code und Dokumentation in diesem Repository:
 Der Server lässt sich daraus neu aufbauen, und jede Entscheidung ist begründet.
 
-**Status:** im Aufbau. Phase 0 von 8 (Fundament), siehe [Fahrplan](docs/fahrplan.md).
+**Status:** im Aufbau. Phase 1 von 8 (Vorbereiten), siehe [Fahrplan](docs/fahrplan.md).
 
 ## Überblick
 
@@ -28,6 +28,7 @@ Der Server lässt sich daraus neu aufbauen, und jede Entscheidung ist begründet
 | [`docs/runbooks/`](docs/runbooks/) | Anleitungen für den Betrieb |
 | `ansible/` | Setup des Servers als Code |
 | `stacks/` | Compose-Dateien der Anwendungen |
+| `vorlagen/` | Workflow für GitHub Actions und Anleitung, um eine Anwendung anzuschließen |
 | `scripts/` | Werkzeuge, etwa Sicherung und Probe-Restore |
 
 ## Rahmenbedingungen

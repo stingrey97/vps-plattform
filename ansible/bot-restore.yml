@@ -1,0 +1,111 @@
+# Spielt die Datenbank des Telegram-Bots aus einer Sicherung ein und prüft das Ergebnis.
+# Einmalig nach dem Neuaufbau, nach site.yml.
+#
+#   ansible-playbook -i inventory/production.yml bot-restore.yml -e backup_dir=../backups/<Zeitstempel>
+#
+# Enthält die Datenbank bereits Daten, bricht das Playbook ab. Überschreiben nur mit -e force=true.
+
+- name: Datenbank des Telegram-Bots wiederherstellen
+  hosts: all
+  remote_user: "{{ admin_user }}"
+  become: true
+
+  vars:
+    stack: "{{ stacks_dir }}/telegram-bot"
+    dump: "{{ backup_dir }}/30-datenbanken/mysql/{{ telegram_bot_db_name }}.sql.gz"
+    kontrolle: "{{ backup_dir }}/30-datenbanken/mysql/kontrolle.txt"
+    # Führt SQL als root in der Datenbank aus. Das Passwort wird im Container gelesen.
+    mysql: >-
+      docker compose exec -T mysql sh -c
+      'MYSQL_PWD="$(cat /run/secrets/db_root_password)" exec mysql -uroot -N --default-character-set=utf8mb4'
+
+  tasks:
+    - name: Sicherung ist angegeben und vollständig
+      ansible.builtin.assert:
+        that:
+          - backup_dir is defined
+          - dump is file
+          - kontrolle is file
+        fail_msg: "Aufruf mit -e backup_dir=<Ordner der Sicherung>; erwartet werden {{ telegram_bot_db_name }}.sql.gz und kontrolle.txt"
+      delegate_to: localhost
+      become: false
+
+    - name: Erwartete Prüfsummen aus der Sicherung lesen
+      ansible.builtin.set_fact:
+        erwartet: >-
+          {{ lookup('ansible.builtin.file', kontrolle).splitlines()
+             | select('match', '^' ~ telegram_bot_db_name ~ '[.][A-Za-z0-9_]+.[0-9]+$') | sort | list }}
+
+    - name: Die Sicherung enthält Prüfsummen
+      ansible.builtin.assert:
+        that: erwartet | length > 0
+        fail_msg: "kontrolle.txt enthält keine Prüfsummen. Die Sicherung ist zu alt, bitte scripts/backup-vps.sh erneut ausführen."
+
+    - name: Vorhandene Tabellen zählen
+      ansible.builtin.shell:
+        cmd: "echo \"select count(*) from information_schema.tables where table_schema='{{ telegram_bot_db_name }}'\" | {{ mysql }}"
+        chdir: "{{ stack }}"
+      register: vorhanden
+      changed_when: false
+
+    - name: Vorhandene Daten werden nicht stillschweigend überschrieben
+      ansible.builtin.assert:
+        that: (vorhanden.stdout | trim | int) == 0 or (force | default(false) | bool)
+        fail_msg: "Die Datenbank enthält bereits {{ vorhanden.stdout | trim }} Tabellen. Überschreiben nur mit -e force=true."
+
+    - name: Bot anhalten, damit er während des Einspielens nicht schreibt
+      ansible.builtin.command:
+        cmd: docker compose stop bot
+        chdir: "{{ stack }}"
+      changed_when: true
+
+    - name: Temporäres Verzeichnis anlegen
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: .bot-restore
+      register: tmp
+
+    - name: Dump einspielen
+      block:
+        - name: Dump auf den Server kopieren
+          ansible.builtin.copy:
+            src: "{{ dump }}"
+            dest: "{{ tmp.path }}/dump.sql.gz"
+            mode: "0600"
+
+        - name: Dump in die Datenbank laden
+          ansible.builtin.shell:
+            cmd: "set -o pipefail; gunzip -c {{ tmp.path }}/dump.sql.gz | {{ mysql }}"
+            chdir: "{{ stack }}"
+            executable: /bin/bash
+          changed_when: true
+      always:
+        - name: Temporäres Verzeichnis entfernen
+          ansible.builtin.file:
+            path: "{{ tmp.path }}"
+            state: absent
+
+    - name: Prüfsummen der eingespielten Tabellen berechnen
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          for t in $(echo "select table_name from information_schema.tables where table_schema='{{ telegram_bot_db_name }}' order by 1" | {{ mysql }}); do
+            echo "checksum table {{ telegram_bot_db_name }}.\`$t\`" | {{ mysql }}
+          done
+        chdir: "{{ stack }}"
+        executable: /bin/bash
+      register: ist
+      changed_when: false
+
+    - name: Eingespielte Daten stimmen mit der Sicherung überein
+      ansible.builtin.assert:
+        that: (ist.stdout_lines | sort | list) == erwartet
+        fail_msg: "Abweichung! Erwartet: {{ erwartet }} / Ist: {{ ist.stdout_lines | sort | list }}"
+        success_msg: "Alle {{ erwartet | length }} Tabellen stimmen mit der Sicherung überein."
+
+    - name: Bot wieder starten
+      ansible.builtin.command:
+        cmd: docker compose up --detach --wait
+        chdir: "{{ stack }}"
+      when: telegram_bot_enabled
+      changed_when: true

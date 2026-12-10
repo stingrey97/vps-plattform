@@ -15,6 +15,16 @@ direkt an.
 - Angemeldet werden dürfen nur ausdrücklich genannte Benutzer.
 - Der private Schlüssel ist mit einer Passphrase geschützt, die im macOS-Schlüsselbund liegt.
 - SSH bleibt auf Port 22. Die Firewall begrenzt die Zahl neuer Verbindungen je Absender.
+- Der Schlüssel ist vom Typ Ed25519. Einen Schlüsseltyp, der auch einem Quantencomputer
+  standhält, bietet OpenSSH noch nicht an. Für die Anmeldung ist das unkritisch: Ein Schlüssel
+  lässt sich tauschen, sobald es so weit ist.
+- Der Schlüsselaustausch ist dagegen schon heute auf quantensichere Hybridverfahren beschränkt.
+  Er schützt den Inhalt der Verbindung, und mitgeschnittener Verkehr ließe sich sonst später
+  entschlüsseln.
+- `vterzenbach` nutzt sudo ohne Passwort. Nur so kann Ansible den Server einrichten, ohne dass
+  ein Passwort auf dem Mac hinterlegt oder bei jedem Lauf getippt wird.
+- `vterzenbach` hat zusätzlich ein Passwort, das ausschließlich an der Konsole des Anbieters
+  gilt. Per SSH sind Passwörter abgeschaltet. Im Repository liegt nur der verschlüsselte Hash.
 
 Betrachtete Alternativen:
 
@@ -27,5 +37,7 @@ Betrachtete Alternativen:
 
 - Ein erratenes oder gestohlenes Passwort reicht nicht für den Zugang.
 - Geht der Schlüssel verloren, führt nur die Konsole des Anbieters zurück auf den Server.
+- Wer das Konto `vterzenbach` übernimmt, ist root. Der Schutz liegt allein beim SSH-Schlüssel
+  und seiner Passphrase.
 - Für das Deployment gibt es einen zweiten, stark eingeschränkten Benutzer, siehe
   [0006](0006-deployment-per-ci-cd.md).

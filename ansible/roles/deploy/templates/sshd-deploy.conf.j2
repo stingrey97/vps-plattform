@@ -1,0 +1,14 @@
+# Verwaltet von Ansible (Rolle deploy). Nicht von Hand ändern.
+# Gilt für jeden Schlüssel von {{ deploy_user }}: Was auch immer der Aufrufer verlangt,
+# ausgeführt wird nur das Deploy-Skript.
+
+Match User {{ deploy_user }}
+    # Liegt außerhalb des Home-Verzeichnisses und gehört root
+    AuthorizedKeysFile /etc/ssh/authorized_keys.d/%u
+    ForceCommand /usr/bin/sudo /usr/local/sbin/stack-deploy
+    PermitTTY no
+    PermitUserRC no
+    AllowTcpForwarding no
+    AllowStreamLocalForwarding no
+    AllowAgentForwarding no
+    X11Forwarding no

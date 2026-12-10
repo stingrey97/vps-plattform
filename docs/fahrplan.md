@@ -1,6 +1,6 @@
 # Fahrplan: Neuaufbau des VPS
 
-Stand: 10.12.2026 · Status: Phase 0 in Arbeit (Repository, ADRs und Diagramm stehen, Abnahme des Diagramms offen)
+Stand: 10.12.2026 · Status: Phase 0 abgeschlossen, Phase 1 in Arbeit
 
 ## Ziel
 
@@ -127,6 +127,18 @@ Ziel: Alles ist getestet, bevor der alte Server gelöscht wird.
 | Archiv-Sicherung verschlüsselt nach iCloud Drive kopieren | gemeinsam |
 | Ansible-Playbooks für Phase 2 bis 6 schreiben, dazu den neuen Stack für den Bot | Claude |
 | Alles gegen eine lokale Debian-13-VM proben, einschließlich Einspielen der Bot-Datenbank | Claude |
+
+**Stand 10.12.2026:**
+
+- Erledigt: Playbooks für Phase 2 bis 6 (Härtung, Firewall, Docker, Bot-Stack, Einspielen der
+  Datenbank, Traefik, Deployweg) und die Vorlage für den Workflow. In der Test-VM laufen sie
+  fehlerfrei und wiederholbar durch, alle 55 Prüfungen aus `ansible/test/check.sh` bestehen,
+  auch nach einem Neustart der VM.
+- In der VM nicht prüfbar: Zertifikate von Let's Encrypt (die VM ist aus dem Internet nicht
+  erreichbar), der Start des Bots (das Image gibt es nur für x86, und das Token ist noch auf dem
+  alten Server in Gebrauch) und der Workflow bei GitHub.
+- Offen bei dir: neuer SSH-Schlüssel, Archiv-Sicherung nach iCloud Drive, Sicherungskopie des
+  age-Schlüssels.
 
 **Fertig, wenn:** die Probe in der VM fehlerfrei und wiederholbar durchläuft, der Bot dort mit
 den gesicherten Daten startet und die Archiv-Sicherung an zwei Orten liegt.

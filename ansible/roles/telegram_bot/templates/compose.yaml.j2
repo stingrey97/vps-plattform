@@ -1,0 +1,71 @@
+# Verwaltet von Ansible (Rolle telegram_bot). Nicht von Hand ändern.
+name: telegram-bot
+
+services:
+  mysql:
+    image: {{ telegram_bot_mysql_image }}
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Berlin
+      MYSQL_DATABASE: {{ telegram_bot_db_name }}
+      MYSQL_USER: {{ telegram_bot_db_user }}
+      MYSQL_PASSWORD_FILE: /run/secrets/db_password
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+    secrets:
+      - db_password
+      - db_root_password
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - db
+    healthcheck:
+      # Über TCP: Während der ersten Einrichtung lauscht MySQL nur auf dem Socket,
+      # die Datenbank gilt also erst als bereit, wenn sie wirklich fertig ist.
+      test: ["CMD", "mysqladmin", "ping", "--host=127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  bot:
+    image: {{ telegram_bot_image }}
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: jdbc:mysql://mysql:3306/{{ telegram_bot_db_name }}
+      DB_USER: {{ telegram_bot_db_user }}
+    secrets:
+      - api_key
+      - db_password
+    # Das Image erwartet Token und Passwort als Umgebungsvariablen. Sie werden erst im
+    # Container aus den Secret-Dateien gelesen und stehen so nicht in "docker inspect".
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        export API_KEY="$$(cat /run/secrets/api_key)"
+        export DB_PASSWORD="$$(cat /run/secrets/db_password)"
+        exec java -jar /app/telegram-tape-bot.jar
+    networks:
+      - db
+      - egress
+
+networks:
+  # Bot und Datenbank unter sich, ohne Weg ins Internet
+  db:
+    name: bot-db
+    internal: true
+  # Nur der Bot erreicht darüber die Telegram-API
+  egress:
+    name: bot-egress
+
+volumes:
+  mysql_data:
+
+secrets:
+  api_key:
+    file: ./secrets/api_key
+  db_password:
+    file: ./secrets/db_password
+  db_root_password:
+    file: ./secrets/db_root_password

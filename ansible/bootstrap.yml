@@ -1,0 +1,44 @@
+# Erster Lauf auf einem frisch installierten Server.
+#
+# Der Anbieter hinterlegt bei der Installation einen öffentlichen Schlüssel für root.
+# Dieses Playbook meldet sich einmalig als root an und legt den Admin-Benutzer an.
+# Danach läuft alles über site.yml als Admin-Benutzer, und root wird dort ausgesperrt.
+#
+#   ansible-playbook -i inventory/production.yml bootstrap.yml
+
+- name: Admin-Benutzer anlegen
+  hosts: all
+  remote_user: root
+  gather_facts: false
+
+  tasks:
+    - name: sudo ist installiert
+      ansible.builtin.apt:
+        name: sudo
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Admin-Benutzer existiert, ohne Passwort
+      ansible.builtin.user:
+        name: "{{ admin_user }}"
+        shell: /bin/bash
+        groups: sudo
+        append: true
+        password: "!"
+        update_password: on_create
+
+    - name: Admin-Benutzer hat genau den einen öffentlichen Schlüssel
+      ansible.posix.authorized_key:
+        user: "{{ admin_user }}"
+        key: "{{ lookup('ansible.builtin.file', admin_ssh_public_key_file) }}"
+        exclusive: true
+
+    - name: Admin-Benutzer darf sudo ohne Passwort
+      ansible.builtin.copy:
+        dest: "/etc/sudoers.d/90-{{ admin_user }}"
+        content: "{{ admin_user }} ALL=(ALL) NOPASSWD:ALL\n"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: visudo -cf %s

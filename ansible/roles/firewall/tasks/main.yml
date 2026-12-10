@@ -1,0 +1,42 @@
+# Host-Firewall mit nftables. Einzige Firewall des Servers, siehe docs/adr/0002.
+
+- name: Verzeichnis für die Anpassung des nftables-Dienstes existiert
+  ansible.builtin.file:
+    path: /etc/systemd/system/nftables.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Der Dienst leert beim Stoppen ab Werk das gesamte Regelwerk und damit auch die
+# Regeln von Docker. Hier entfernt er nur noch die eigene Tabelle.
+- name: nftables-Dienst lässt die Regeln von Docker in Ruhe
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/nftables.service.d/10-nur-eigene-tabelle.conf
+    content: |
+      [Service]
+      ExecStop=
+      ExecStop=/usr/sbin/nft delete table inet hostfw
+    owner: root
+    group: root
+    mode: "0644"
+  notify: systemd neu einlesen
+
+- name: Regelwerk ist geschrieben
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    owner: root
+    group: root
+    mode: "0755"
+    validate: nft -c -f %s
+  notify: Firewall-Regeln laden
+
+- name: systemd kennt die Anpassung, bevor der Dienst startet
+  ansible.builtin.meta: flush_handlers
+
+- name: Firewall läuft und startet beim Booten
+  ansible.builtin.systemd_service:
+    name: nftables
+    enabled: true
+    state: started

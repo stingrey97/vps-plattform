@@ -1,0 +1,49 @@
+# Stack des Telegram-Bots: Bot und MySQL, Datenbank nur im internen Netz.
+# Die Daten kommen nicht von hier, sondern einmalig über bot-restore.yml.
+
+- name: Verzeichnis des Stacks existiert
+  ansible.builtin.file:
+    path: "{{ stacks_dir }}/telegram-bot"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Verzeichnis für die Secrets ist nur für root zugänglich
+  ansible.builtin.file:
+    path: "{{ stacks_dir }}/telegram-bot/secrets"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Secrets liegen als Dateien vor, nur für root lesbar
+  ansible.builtin.copy:
+    dest: "{{ stacks_dir }}/telegram-bot/secrets/{{ item.name }}"
+    content: "{{ item.value }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop:
+    - { name: api_key, value: "{{ telegram_bot_api_key }}" }
+    - { name: db_password, value: "{{ telegram_bot_db_password }}" }
+    - { name: db_root_password, value: "{{ telegram_bot_db_root_password }}" }
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+- name: Compose-Datei ist geschrieben
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ stacks_dir }}/telegram-bot/compose.yaml"
+    owner: root
+    group: root
+    mode: "0640"
+    validate: docker compose -f %s config --quiet --no-interpolate
+
+- name: Stack läuft
+  ansible.builtin.command:
+    cmd: "docker compose up --detach --wait {{ telegram_bot_enabled | ternary('', 'mysql') }}"
+    chdir: "{{ stacks_dir }}/telegram-bot"
+  register: telegram_bot_up
+  changed_when: telegram_bot_up.stderr is search('Created|Started|Recreated|Pulled')

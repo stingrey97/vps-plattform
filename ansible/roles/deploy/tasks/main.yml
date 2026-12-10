@@ -1,0 +1,143 @@
+# Deployweg für CI/CD, siehe docs/adr/0006.
+# Der Benutzer deploy kann per SSH genau eines: einen freigegebenen Stack auf ein
+# bestimmtes Image aktualisieren. Keine Shell, keine Weiterleitung, kein anderes sudo.
+
+- name: Benutzer {{ deploy_user }} existiert, ohne Passwort
+  ansible.builtin.user:
+    name: "{{ deploy_user }}"
+    shell: /bin/sh
+    password: "!"
+    create_home: true
+
+- name: Ablage für Schlüssel, die der Benutzer selbst nicht ändern kann
+  ansible.builtin.file:
+    path: /etc/ssh/authorized_keys.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Schlüssel der Pipelines sind hinterlegt
+  ansible.builtin.copy:
+    dest: "/etc/ssh/authorized_keys.d/{{ deploy_user }}"
+    content: |
+      # Verwaltet von Ansible (Rolle deploy). Nicht von Hand ändern.
+      {% for key in deploy_ssh_public_keys %}
+      restrict {{ key }}
+      {% endfor %}
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy-Skript ist installiert
+  ansible.builtin.template:
+    src: stack-deploy.sh.j2
+    dest: /usr/local/sbin/stack-deploy
+    owner: root
+    group: root
+    mode: "0755"
+    validate: bash -n %s
+
+- name: sudo erlaubt {{ deploy_user }} nur das Deploy-Skript
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/91-{{ deploy_user }}"
+    content: |
+      # Verwaltet von Ansible (Rolle deploy). Nicht von Hand ändern.
+      # Der Aufruf kommt über SSH in dieser Variable an. Das Skript prüft ihn.
+      Defaults:{{ deploy_user }} env_keep += "SSH_ORIGINAL_COMMAND"
+      # Nur dieses Skript, und nur ohne Argumente
+      {{ deploy_user }} ALL=(root) NOPASSWD: /usr/local/sbin/stack-deploy ""
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+
+- name: sshd ordnet {{ deploy_user }} fest das Deploy-Skript zu
+  ansible.builtin.template:
+    src: sshd-deploy.conf.j2
+    dest: /etc/ssh/sshd_config.d/50-deploy.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: deploy_sshd
+
+- name: Gesamte sshd-Konfiguration ist gültig
+  ansible.builtin.command: sshd -t
+  changed_when: false
+
+- name: sshd übernimmt die Zuordnung
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded
+  when: deploy_sshd is changed
+
+# --- Stacks, die per Pipeline aktualisiert werden dürfen --------------------------------
+
+- name: Ablage der Freigaben existiert
+  ansible.builtin.file:
+    path: /etc/stack-deploy
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Freigegebene Stacks und ihre Image-Quelle sind eingetragen
+  ansible.builtin.copy:
+    dest: "/etc/stack-deploy/{{ item.name }}"
+    content: "{{ item.image }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ app_stacks }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Vorhandene Freigaben auflisten
+  ansible.builtin.find:
+    paths: /etc/stack-deploy
+    file_type: file
+  register: deploy_freigaben
+
+- name: Freigaben entfernen, die nicht mehr vorgesehen sind
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ deploy_freigaben.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: (item.path | basename) not in (app_stacks | map(attribute='name') | list)
+
+- name: Verzeichnisse der Stacks existieren
+  ansible.builtin.file:
+    path: "{{ stacks_dir }}/{{ item.name }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  loop: "{{ app_stacks }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# Die Compose-Dateien liegen im Repository unter stacks/<name>/. Welches Image läuft,
+# steht nicht darin: Das trägt das Deploy-Skript in die Datei .env neben der Compose-Datei ein.
+- name: Compose-Dateien der Stacks sind geschrieben
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../stacks/{{ item.name }}/compose.yaml.j2"
+    dest: "{{ stacks_dir }}/{{ item.name }}/compose.yaml"
+    owner: root
+    group: root
+    mode: "0640"
+    validate: env IMAGE=pruefung docker compose -f %s config --quiet
+  loop: "{{ app_stacks }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Bereits ausgerollte Stacks laufen mit der aktuellen Compose-Datei
+  ansible.builtin.shell:
+    cmd: test -f .env || exit 0; docker compose up --detach --wait --remove-orphans
+    chdir: "{{ stacks_dir }}/{{ item.name }}"
+  register: deploy_up
+  changed_when: deploy_up.stderr is search('Created|Started|Recreated|Pulled')
+  loop: "{{ app_stacks }}"
+  loop_control:
+    label: "{{ item.name }}"

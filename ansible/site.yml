@@ -1,0 +1,29 @@
+# Der vollständige Zustand des Servers. Beliebig oft wiederholbar.
+#
+#   ansible-playbook -i inventory/production.yml site.yml
+#   ansible-playbook -i inventory/production.yml site.yml --tags firewall
+
+- name: Server einrichten
+  hosts: all
+  remote_user: "{{ admin_user }}"
+  become: true
+
+  pre_tasks:
+    - name: Secrets entschlüsseln
+      community.sops.load_vars:
+        file: secrets.sops.yaml
+      tags: always
+
+  roles:
+    - role: base
+      tags: base
+    - role: firewall
+      tags: firewall
+    - role: docker
+      tags: docker
+    - role: telegram_bot
+      tags: telegram_bot
+    - role: traefik
+      tags: traefik
+    - role: deploy
+      tags: deploy

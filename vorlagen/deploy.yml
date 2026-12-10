@@ -1,0 +1,83 @@
+# Vorlage für das Repository einer Anwendung: als .github/workflows/deploy.yml ablegen.
+#
+# Baut bei jedem Push auf main das Image, legt es in die Registry von GitHub und lässt den
+# Server genau diese Version ausrollen. Einrichtung: siehe README.md neben dieser Datei.
+
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: "Rückweg: Digest einer früheren Version (sha256:...). Leer lassen für einen normalen Lauf."
+        required: false
+        type: string
+
+# Nie zwei Deployments gleichzeitig, und ein laufendes wird nicht abgebrochen.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  # Muss zu "image" des Stacks in app_stacks passen. Nur Kleinbuchstaben.
+  IMAGE: ghcr.io/${{ github.repository }}
+  # Name des Stacks auf dem Server
+  STACK: beispiel
+
+jobs:
+  build:
+    # Beim Rückweg wird nichts gebaut.
+    if: ${{ !inputs.digest }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          # Der Server ist ein x86-Rechner.
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+
+  deploy:
+    needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Stack auf dem Server aktualisieren
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DIGEST: ${{ inputs.digest || needs.build.outputs.digest }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          # Der Host-Key des Servers ist fest hinterlegt: kein blindes Vertrauen beim ersten Kontakt.
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+          # Der Server führt für diesen Schlüssel nur sein Deploy-Skript aus. Übergeben werden
+          # der Name des Stacks und der Digest. Der Exit-Status sagt, ob die Version läuft.
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "deploy@$DEPLOY_HOST" "$STACK $DIGEST"

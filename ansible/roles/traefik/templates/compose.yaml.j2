@@ -1,0 +1,63 @@
+# Verwaltet von Ansible (Rolle traefik). Nicht von Hand ändern.
+name: edge
+
+services:
+  traefik:
+    image: {{ traefik_image }}
+    restart: unless-stopped
+    depends_on:
+      - socket-proxy
+    ports:
+      - "80:80"
+      - "443:443"
+      # Dashboard: nur auf dem Server selbst, von außen über einen SSH-Tunnel
+      - "127.0.0.1:8080:8080"
+    environment:
+      TZ: Europe/Berlin
+      # Ändert sich die statische Konfiguration, ändert sich dieser Wert,
+      # und Compose startet den Container von selbst neu.
+      KONFIG_STAND: "{{ lookup('ansible.builtin.template', 'traefik.yml.j2') | hash('sha256') | truncate(12, True, '') }}"
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./dynamic:/etc/traefik/dynamic:ro
+      - letsencrypt:/letsencrypt
+    networks:
+      - proxy
+      - socket
+    read_only: true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  # Reicht nur lesende Aufrufe der Docker-API durch. Wer Traefik übernimmt,
+  # kann damit keine Container starten und kommt nicht auf den Host.
+  socket-proxy:
+    image: {{ traefik_socket_proxy_image }}
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - socket
+    read_only: true
+    tmpfs:
+      - /run
+      - /tmp
+
+networks:
+  # Traefik und die Web-Anwendungen
+  proxy:
+    name: {{ docker_proxy_network }}
+    external: true
+  # Traefik und der Socket-Proxy unter sich, ohne Weg ins Internet
+  socket:
+    name: edge-socket
+    internal: true
+
+volumes:
+  letsencrypt:

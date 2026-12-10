@@ -1,0 +1,59 @@
+#!/usr/sbin/nft -f
+# Verwaltet von Ansible (Rolle firewall). Nicht von Hand ändern.
+#
+# Bewusst kein "flush ruleset": Docker legt eigene Tabellen an. Diese Datei ersetzt
+# nur die Tabelle "hostfw" und lässt alles andere stehen.
+
+table inet hostfw
+delete table inet hostfw
+
+table inet hostfw {
+
+    # Absender, die zu viele neue SSH-Verbindungen öffnen
+    set ssh_flut_v4 {
+        type ipv4_addr
+        flags dynamic
+        timeout 1m
+    }
+    set ssh_flut_v6 {
+        type ipv6_addr
+        flags dynamic
+        timeout 1m
+    }
+
+    # Verkehr an den Server selbst: sshd und die Ports, die Docker für IPv6 durchreicht.
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        iif "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+
+        # ICMP: Ping begrenzt, Fehlermeldungen immer. IPv6 funktioniert ohne ICMPv6 nicht.
+        icmp type echo-request limit rate 10/second accept
+        icmp type { destination-unreachable, time-exceeded, parameter-problem } accept
+        icmpv6 type echo-request limit rate 10/second accept
+        icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept
+        ip6 saddr fe80::/10 udp dport 546 accept comment "DHCPv6"
+
+        # SSH: höchstens {{ firewall_ssh_rate }} neue Verbindungen je Absender
+        tcp dport 22 ct state new add @ssh_flut_v4 { ip saddr limit rate over {{ firewall_ssh_rate }} burst {{ firewall_ssh_burst }} packets } counter drop
+        tcp dport 22 ct state new add @ssh_flut_v6 { ip6 saddr limit rate over {{ firewall_ssh_rate }} burst {{ firewall_ssh_burst }} packets } counter drop
+        tcp dport 22 accept
+
+        tcp dport { {{ firewall_public_tcp_ports | join(', ') }} } accept
+    }
+
+    # Verkehr an Container. Ports, die ein Container veröffentlicht, laufen nicht durch
+    # "input", sondern werden von Docker hierher weitergeleitet. Aus dem Internet kommt
+    # nur durch, was ursprünglich an einen freigegebenen Port ging. Alles Weitere
+    # entscheidet danach Docker.
+    chain forward {
+        type filter hook forward priority filter - 10; policy accept;
+
+{% for iface in firewall_wan_interfaces %}
+        iifname "{{ iface }}" ct state new meta l4proto tcp ct original proto-dst { {{ firewall_public_tcp_ports | join(', ') }} } accept
+        iifname "{{ iface }}" ct state new counter drop
+{% endfor %}
+    }
+}
