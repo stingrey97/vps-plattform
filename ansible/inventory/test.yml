@@ -20,6 +20,10 @@ all:
       # würden sich gegenseitig die Nachrichten wegnehmen, deshalb startet hier nur die Datenbank.
       telegram_bot_enabled: false
 
+      # Das Backup geht hier in ein Verzeichnis der VM statt nach S3.
+      backup_enabled: true
+      backup_repository: /srv/restic-probe
+
       # Die VM ist aus dem Internet nicht erreichbar, Let's Encrypt könnte nichts prüfen.
       # Traefik antwortet hier mit seinem selbst erzeugten Zertifikat.
       traefik_acme_enabled: false

@@ -10,16 +10,30 @@ dessen Verlust nicht.
 
 ## Entscheidung
 
-Ein Zeitplan auf dem Server sichert jede Nacht die Datenbanken, `/opt/stacks` und die Volumes mit
-restic in einen S3-Bucket bei AWS in der Region Frankfurt.
+Ein Zeitplan auf dem Server sichert jede Nacht das Verzeichnis `/opt/stacks` mit restic in einen
+S3-Bucket bei AWS in der Region Stockholm (`eu-north-1`).
+
+- Geplant war Frankfurt. Ein neues AWS-Konto ist seit 2026 ein „Projekt“ mit fester Region, die
+  AWS aus dem Land der Kontaktadresse ableitet; für Deutschland ist das Stockholm. Frankfurt
+  ginge nur über die „erweiterten Funktionen“, die sich nicht zurücknehmen lassen und das
+  Ausgabenlimit dauerhaft abschalten. Das Limit ist hier mehr wert als die Region: Stockholm
+  liegt in der EU, und die Daten sind schon auf dem Server verschlüsselt.
+
+- Gesichert wird das ganze Verzeichnis, nicht eine Liste einzelner Dienste. Ein neuer Dienst ist
+  damit ohne Änderung am Backup dabei, solange seine Daten in seinem Ordner liegen.
+- Datenbanken lassen sich im laufenden Betrieb nicht als Dateien kopieren. Ein Dienst mit
+  Datenbank bringt ein Skript `backup-vorher` mit, das vor dem Sichern einen Dump in seinen
+  Ordner schreibt. Scheitert ein Dump, endet das Backup mit einem Fehler.
 
 - restic verschlüsselt vor dem Hochladen. Bei AWS liegen nur verschlüsselte Blöcke.
 - Der Schlüssel auf dem Server gehört einem eigenen IAM-Benutzer und erreicht nur diesen Bucket.
-- Versionierung und Object Lock verhindern, dass gespeicherte Stände innerhalb einer Frist
-  gelöscht oder überschrieben werden, auch mit dem Schlüssel vom Server.
+- Der Bucket ist versioniert, und der Schlüssel vom Server darf keine älteren Versionen
+  entfernen. Gelöschte oder überschriebene Dateien bleiben 30 Tage erhalten, auch wenn jemand
+  den Server übernimmt. Object Lock war zunächst vorgesehen und entfällt: Es schützt zusätzlich
+  vor dem AWS-Konto selbst, und das Zusammenspiel mit restic ist hier nicht erprobt.
 - Aufbewahrt werden 7 tägliche, 4 wöchentliche und 6 monatliche Stände.
-- Ein ausgefallenes Backup meldet sich.
-- Der Restore wird regelmäßig geprobt.
+- Ein ausgefallenes Backup soll sich melden. Das ist noch nicht umgesetzt (Stand 13.12.2026).
+- Der Restore ist in der Test-VM geprobt und Teil von `ansible/test/check.sh`.
 - Das AWS-Konto hat eine harte Kostengrenze je Projekt. Backup und Experimente liegen in
   getrennten Projekten.
 

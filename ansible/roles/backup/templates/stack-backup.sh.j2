@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Verwaltet von Ansible (Rolle backup). Nicht von Hand ändern.
+#
+# Sichert {{ stacks_dir }} verschlüsselt mit restic. Läuft jede Nacht über stack-backup.timer,
+# von Hand mit: sudo stack-backup
+#
+# Davor laufen die Dump-Skripte der Stacks: Liegt in einem Stack eine ausführbare Datei
+# "backup-vorher", wird sie ausgeführt. Sie schreibt ihren Dump in den Ordner des Stacks.
+# Ein Ordner mit einer Datei ".nobackup" wird nicht gesichert, etwa rohe Datenbankdateien.
+#
+# Endet mit 0, wenn alles gesichert ist. Scheitert ein Dump, wird der Rest trotzdem gesichert,
+# und das Skript endet mit 1.
+
+set -euo pipefail
+umask 077
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+readonly STACKS={{ stacks_dir }}
+restic() { /usr/local/sbin/stack-restic "$@"; }
+
+fehler=0
+for skript in "$STACKS"/*/backup-vorher; do
+  [[ -x $skript ]] || continue
+  stack=$(basename "$(dirname "$skript")")
+  echo "Dump: $stack"
+  if ! "$skript"; then
+    echo "FEHLER: Der Dump von $stack ist fehlgeschlagen." >&2
+    fehler=1
+  fi
+done
+
+if ! restic cat config >/dev/null 2>&1; then
+  echo "Das Repository gibt es noch nicht, es wird angelegt."
+  restic init
+fi
+
+restic backup "$STACKS" --exclude-if-present .nobackup --exclude '*.neu' --tag nacht
+restic forget --tag nacht \
+  --keep-daily {{ backup_keep_daily }} --keep-weekly {{ backup_keep_weekly }} --keep-monthly {{ backup_keep_monthly }} --prune
+restic check
+
+if (( fehler )); then
+  echo "FEHLER: Das Backup ist unvollständig, siehe oben." >&2
+else
+  echo "Backup vollständig."
+fi
+exit "$fehler"

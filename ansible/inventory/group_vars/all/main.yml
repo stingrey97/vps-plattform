@@ -58,6 +58,18 @@ deploy_ssh_public_keys: []
 #     host: whoami.terzenbach.com
 app_stacks: []
 
+# --- Backup -------------------------------------------------------------------
+# Jede Nacht sichert restic das Verzeichnis der Stacks verschlüsselt in einen S3-Bucket.
+# Bucket, Zugangsschlüssel und Kennwort stehen in secrets.sops.yaml.
+backup_enabled: true
+backup_s3_region: eu-north-1
+backup_repository: "s3:https://s3.{{ backup_s3_region }}.amazonaws.com/{{ backup_s3_bucket }}"
+# Uhrzeit in der Zeitzone des Servers (UTC), vor dem möglichen Neustart nach Updates
+backup_time: "02:30"
+backup_keep_daily: 7
+backup_keep_weekly: 4
+backup_keep_monthly: 6
+
 # --- Telegram-Bot -------------------------------------------------------------
 # Beide Images sind per Digest auf den Stand des alten Servers vom 08.12.2026 festgelegt.
 telegram_bot_image: stingrey97/telegram-tape-bot@sha256:f9941767934ca17f379fe78f0632a702d6bc751ead8b8a06aeebbdc25876b3ea

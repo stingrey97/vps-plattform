@@ -1,6 +1,6 @@
 # Fahrplan: Neuaufbau des VPS
 
-Stand: 13.12.2026 · Status: Phasen 0 bis 5 abgeschlossen, als Nächstes Phase 6 (Deployweg für CI/CD)
+Stand: 13.12.2026 · Status: Phasen 0 bis 5 abgeschlossen, Phase 6 serverseitig fertig, in Phase 7 (Betrieb) läuft das Backup
 
 ## Ziel
 
@@ -52,7 +52,7 @@ Die Empfehlung gilt, solange du nichts anderes sagst.
 | E4 | Deployweg | **GitHub Actions baut das Image, legt es in die GitHub-Registry, und meldet sich per SSH als eigener Benutzer `deploy` an.** Dieser Benutzer darf genau einen Befehl ausführen: einen Stack aktualisieren. Auf dem Server wird nie gebaut. |
 | E5 | Namensschema | `terzenbach.com` und `www` fürs Portfolio, `<name>.terzenbach.com` je Anwendung, `test.terzenbach.com` für Testumgebungen. Je Anwendung eine eigene Subdomain im DNS: Die Domainverwaltung von Strato nimmt `*` als Subdomain nicht an (13.12.2026). Ein Wildcard ginge nur mit einem anderen DNS-Anbieter. |
 | E6 | Name des Admin-Benutzers | **Entschieden:** `vterzenbach`. |
-| E7 | Zweite Kopie der Sicherung und späterer Backups | **Entschieden:** tägliche Backups automatisch vom Server nach **AWS S3** (Frankfurt), verschlüsselt mit restic, mit harter Kostengrenze von 20 Dollar je Projekt. Details siehe unten. Die Archiv-Sicherung des alten Servers geht in Phase 1 verschlüsselt nach iCloud Drive. |
+| E7 | Zweite Kopie der Sicherung und späterer Backups | **Entschieden:** tägliche Backups automatisch vom Server nach **AWS S3** (Stockholm), verschlüsselt mit restic, mit harter Kostengrenze von 20 Dollar je Projekt. Details siehe unten. Die Archiv-Sicherung des alten Servers geht in Phase 1 verschlüsselt nach iCloud Drive. |
 | E8 | Telegram-Bot bis zum Rework | **Entschieden:** läuft übergangsweise weiter und kommt so schnell wie möglich zurück (Phase 4). |
 | E9 | Datenbank des Bots: im Stack oder zentral? | **Im Stack.** Begründung siehe unten. |
 
@@ -60,15 +60,17 @@ Die Empfehlung gilt, solange du nichts anderes sagst.
 
 Ein Zeitplan auf dem Server sichert jede Nacht die Bot-Datenbank, `/opt/stacks` und die Volumes.
 
-- **Ziel:** ein S3-Bucket in der Region Frankfurt (`eu-central-1`). Die Bot-Datenbank enthält
-  Daten von Telegram-Nutzern, deshalb bleibt der Speicherort in der EU.
+- **Ziel:** ein S3-Bucket in der Region Stockholm (`eu-north-1`). Die Bot-Datenbank enthält
+  Daten von Telegram-Nutzern, deshalb bleibt der Speicherort in der EU. Frankfurt war geplant;
+  ein AWS-Projekt ist aber an die Region gebunden, die AWS ihm zuweist (siehe ADR 0008).
 - **Verschlüsselung:** restic verschlüsselt auf dem Server. Bei AWS liegen nur verschlüsselte
   Blöcke. Das Kennwort liegt auf dem Server (nur für root lesbar) und zusätzlich bei dir, sonst
   ist kein Restore möglich.
 - **Zugang:** ein eigener IAM-Benutzer, dessen Schlüssel nur diesen einen Bucket erreicht.
-- **Schutz vor Löschen:** Versionierung und Object Lock.
+- **Schutz vor Löschen:** Versionierung; der Schlüssel vom Server darf keine älteren Versionen
+  entfernen (siehe ADR 0008, ursprünglich war Object Lock vorgesehen).
 - **Aufbewahrung:** 7 tägliche, 4 wöchentliche und 6 monatliche Stände.
-- **Fehlschläge:** Ein Backup, das ausfällt, meldet sich.
+- **Fehlschläge:** Ein Backup, das ausfällt, soll sich melden. Noch offen.
 
 **Kosten und Kostengrenze** (Stand 10.12.2026):
 
@@ -229,7 +231,8 @@ HTTP leitet um, die Sicherheits-Header sind gesetzt, TLS 1.1 wird abgelehnt, ein
 Hostname liefert 404, offen sind nur 22, 80 und 443. Ausgerollt wurde der Dienst mit dem
 Deploy-Skript, aufgerufen als Admin; der Weg über den Benutzer `deploy` und GitHub folgt in
 Phase 6. Einen CAA-Eintrag gibt es nicht, weil Strato ihn nicht anbietet. `terzenbach.com` selbst
-hat noch keine Anwendung und damit kein Zertifikat.
+hat noch keine Anwendung und damit kein Zertifikat. `whoami` ist nach dem Nachweis wieder
+entfernt; `test.terzenbach.com` liefert seitdem 404, bis dort eine Anwendung läuft.
 
 ### Phase 6: Deployweg für CI/CD
 
@@ -248,6 +251,14 @@ Ziel: Eine Anwendung kommt per Push auf den Server, ohne dass sich jemand anmeld
 **Fertig, wenn:** ein Push in die Beispiel-Anwendung nach wenigen Minuten unter
 `test.terzenbach.com` sichtbar ist und der `deploy`-Schlüssel nachweislich keine Shell bekommt.
 
+**Stand 13.12.2026:** Die Serverseite ist fertig und geprüft: Benutzer `deploy`, Deploy-Skript,
+Rückweg und die Vorlage für den Workflow. In der Test-VM bestehen alle 56 Prüfungen, auf dem
+echten Server hat das Deploy-Skript den Minimal-Dienst ausgerollt. Entschieden am 13.12.2026: Es
+gibt keine eigene Beispiel-Anwendung und keinen Probelauf über GitHub. Die Pipeline wird
+eingerichtet, wenn der Bot weiterentwickelt wird; die Schritte stehen in `vorlagen/README.md`.
+Bis dahin ist der Workflow nicht gegen GitHub gelaufen, und auf dem Server ist kein
+Deploy-Schlüssel hinterlegt.
+
 ### Phase 7: Betrieb
 
 Ziel: Der Server pflegt und sichert sich selbst.
@@ -259,6 +270,15 @@ Ziel: Der Server pflegt und sichert sich selbst.
 | Automatische Hinweise auf neue Versionen von Traefik und Basis-Images | Claude |
 
 **Fertig, wenn:** ein Backup von gestern am zweiten Ort liegt und sich zurückspielen lässt.
+
+**Stand 13.12.2026:** Das Backup läuft (Rolle `backup`). Gesichert wird ganz `/opt/stacks`,
+Datenbanken über ein Dump-Skript je Dienst. Das erste Backup liegt im Bucket in Stockholm; der
+Dump darin ist vollständig, und seine Prüfsummen stimmen mit der laufenden Datenbank überein.
+Das Zurückspielen ist in der Test-VM geprobt (gelöschte Datensätze wiederhergestellt), dort gegen
+ein lokales Verzeichnis statt S3. Bucket, Aufräumregel, Benutzer und Richtlinie sind von Hand in
+der AWS-Konsole angelegt.
+Offen: Meldung bei Fehlschlag, Ausgabenlimit bei AWS (braucht den bezahlten Tarif),
+Verfügbarkeits-Check, Hinweise auf neue Versionen.
 
 ### Phase 8: Dokumentation abschließen
 

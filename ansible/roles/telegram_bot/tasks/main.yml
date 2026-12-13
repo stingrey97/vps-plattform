@@ -32,6 +32,15 @@
     label: "{{ item.name }}"
   no_log: true
 
+# Läuft vor jedem Backup, siehe Rolle backup.
+- name: Dump-Skript für das Backup liegt im Stack
+  ansible.builtin.template:
+    src: backup-vorher.sh.j2
+    dest: "{{ stacks_dir }}/telegram-bot/backup-vorher"
+    owner: root
+    group: root
+    mode: "0750"
+
 - name: Compose-Datei ist geschrieben
   ansible.builtin.template:
     src: compose.yaml.j2

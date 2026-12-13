@@ -27,3 +27,6 @@
       tags: traefik
     - role: deploy
       tags: deploy
+    - role: backup
+      tags: backup
+      when: backup_enabled | bool

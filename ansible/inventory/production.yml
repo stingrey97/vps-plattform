@@ -3,10 +3,7 @@ all:
   hosts:
     vps:
       ansible_host: vps
-      # Anwendungen, die per Deployweg ausgerollt werden. Jeder Hostname braucht eine eigene
-      # Subdomain im DNS, siehe Entscheidung E5 in docs/fahrplan.md.
-      app_stacks:
-        # Minimal-Dienst als Probe für Zertifikat und Deployweg
-        - name: whoami
-          image: traefik/whoami
-          host: test.terzenbach.com
+      # Anwendungen, die per Deployweg ausgerollt werden, als Liste app_stacks. Jeder Hostname
+      # braucht eine eigene Subdomain im DNS, siehe Entscheidung E5 in docs/fahrplan.md.
+      # Muster für einen Eintrag: inventory/test.yml.
+      app_stacks: []

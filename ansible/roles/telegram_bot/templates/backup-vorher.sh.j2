@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Verwaltet von Ansible (Rolle telegram_bot). Nicht von Hand ändern.
+#
+# Läuft vor jedem Backup (Rolle backup). Schreibt nach backup/:
+#   {{ telegram_bot_db_name }}.sql.gz   Dump der Datenbank
+#   kontrolle.txt        Prüfsummen der Tabellen, gegen die bot-restore.yml nach dem Einspielen prüft
+#
+# Der Bot läuft dabei weiter. Schreibt er während des Dumps, passen Dump und Prüfsummen nicht
+# zusammen; dann wird der Dump wiederholt.
+
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")"
+mkdir -p backup
+
+readonly DB={{ telegram_bot_db_name }}
+# Führt ein Programm im Datenbank-Container als root der Datenbank aus.
+db() { docker compose exec -T mysql sh -c 'MYSQL_PWD="$(cat /run/secrets/db_root_password)" exec "$@"' sh "$@"; }
+pruefsummen() {
+  local t
+  for t in $(db mysql -uroot -N -e "select table_name from information_schema.tables where table_schema='$DB' order by 1"); do
+    db mysql -uroot -N -e "checksum table $DB.\`$t\`"
+  done
+}
+
+for versuch in 1 2 3; do
+  vorher=$(pruefsummen)
+  db mysqldump -uroot --databases "$DB" --single-transaction --routines --triggers --events \
+    --hex-blob --set-gtid-purged=OFF | gzip > "backup/$DB.sql.gz.neu"
+  gzip -dc "backup/$DB.sql.gz.neu" | tail -n 1 | grep -q 'Dump completed'
+  if [[ $(pruefsummen) == "$vorher" && -n $vorher ]]; then
+    printf '%s\n' "$vorher" > backup/kontrolle.txt
+    mv "backup/$DB.sql.gz.neu" "backup/$DB.sql.gz"
+    exit 0
+  fi
+  echo "Die Datenbank hat sich während des Dumps geändert, Versuch $versuch wird wiederholt." >&2
+done
+
+rm -f "backup/$DB.sql.gz.neu"
+echo "Kein Dump in einem unveränderten Zustand gelungen." >&2
+exit 1

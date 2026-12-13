@@ -4,7 +4,7 @@ Ein kleiner Debian-Server, der als Plattform für Portfolio, Demos, Testumgebung
 Telegram-Bot dient. Der gesamte Aufbau liegt als Code und Dokumentation in diesem Repository:
 Der Server lässt sich daraus neu aufbauen, und jede Entscheidung ist begründet.
 
-**Status:** im Aufbau. Phase 6 von 8 (Deployweg für CI/CD), siehe [Fahrplan](docs/fahrplan.md).
+**Status:** im Aufbau. Phase 7 von 8 (Betrieb), siehe [Fahrplan](docs/fahrplan.md).
 
 ## Überblick
 

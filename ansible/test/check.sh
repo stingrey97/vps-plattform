@@ -125,6 +125,17 @@ remote 'cd /opt/stacks/whoami && cp -p /root/compose.sicher compose.yaml && rm /
 check "Die vorherige Version antwortet danach wieder"           'antwortet && remote "docker inspect whoami-app-1 --format {{.Config.Image}}" | grep -q "$WHOAMI_ALT"'
 check "Alte Images werden aufgeräumt"                           '[[ "$(remote "docker images --quiet traefik/whoami" | sort -u | wc -l)" -le 1 ]]'
 
+echo "Backup"
+check "Zeitplan für das Backup läuft"                           'remote "systemctl is-active stack-backup.timer" | grep -qx active'
+check "Zugang zum Backup-Ziel ist nur für root lesbar"          '[[ "$(remote "stat -c %a%U /etc/stack-backup/umgebung /etc/stack-backup/kennwort" | tr -d "\n")" == 600root600root ]]'
+check "Backup läuft durch"                                      'remote "stack-backup"'
+check "Das Backup enthält Compose-Datei, Secrets und Dump"      '[[ "$(remote "stack-restic ls latest /opt/stacks/telegram-bot --recursive" | grep -cE "/(compose.yaml|secrets/api_key|backup/tape_bot_db.sql.gz|backup/kontrolle.txt)$")" == 4 ]]'
+check "Der Dump aus dem Backup ist vollständig"                 'remote "stack-restic dump latest /opt/stacks/telegram-bot/backup/tape_bot_db.sql.gz | gzip -dc | tail -n 1" | grep -q "Dump completed"'
+# Ein Stack, dessen Dump scheitert: Das Backup muss das melden, statt still weiterzulaufen.
+remote 'mkdir -p /opt/stacks/kaputt && printf "#!/bin/sh\nexit 1\n" > /opt/stacks/kaputt/backup-vorher && chmod 750 /opt/stacks/kaputt/backup-vorher'
+check "Scheitert ein Dump, meldet das Backup einen Fehler"      '! remote "stack-backup"'
+remote 'rm /opt/stacks/kaputt/backup-vorher && rmdir /opt/stacks/kaputt'
+
 echo
 if (( fehler == 0 )); then echo "Alle Prüfungen bestanden."; else echo "$fehler Prüfung(en) fehlgeschlagen."; fi
 exit $(( fehler > 0 ))

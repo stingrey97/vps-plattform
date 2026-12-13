@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Verwaltet von Ansible (Rolle backup). Nicht von Hand ändern.
+#
+# restic mit Ziel und Zugang des Backups, für Handarbeit und Restore:
+#
+#   sudo stack-restic snapshots
+#   sudo stack-restic restore latest --target /root/restore
+
+set -euo pipefail
+set -a
+. /etc/stack-backup/umgebung
+set +a
+exec restic "$@"

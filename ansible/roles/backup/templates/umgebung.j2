@@ -1,0 +1,9 @@
+# Verwaltet von Ansible (Rolle backup). Nicht von Hand ändern.
+RESTIC_REPOSITORY={{ backup_repository }}
+RESTIC_PASSWORD_FILE=/etc/stack-backup/kennwort
+RESTIC_CACHE_DIR=/var/cache/restic
+{% if backup_repository.startswith('s3:') %}
+AWS_DEFAULT_REGION={{ backup_s3_region }}
+AWS_ACCESS_KEY_ID={{ backup_aws_access_key_id }}
+AWS_SECRET_ACCESS_KEY={{ backup_aws_secret_access_key }}
+{% endif %}

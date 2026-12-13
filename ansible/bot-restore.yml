@@ -1,7 +1,10 @@
 # Spielt die Datenbank des Telegram-Bots aus einer Sicherung ein und prüft das Ergebnis.
-# Einmalig nach dem Neuaufbau, nach site.yml.
 #
-#   ansible-playbook -i inventory/production.yml bot-restore.yml -e backup_dir=../backups/<Zeitstempel>
+#   ansible-playbook -i inventory/production.yml bot-restore.yml -e backup_dir=<Ordner>
+#
+# Der Ordner liegt auf dem Mac und enthält den Dump und kontrolle.txt: entweder direkt, so wie
+# das nächtliche Backup sie ablegt (siehe docs/runbooks/backup-und-restore.md), oder im Aufbau
+# von scripts/backup-vps.sh unter 30-datenbanken/mysql/.
 #
 # Enthält die Datenbank bereits Daten, bricht das Playbook ab. Überschreiben nur mit -e force=true.
 
@@ -12,8 +15,9 @@
 
   vars:
     stack: "{{ stacks_dir }}/telegram-bot"
-    dump: "{{ backup_dir }}/30-datenbanken/mysql/{{ telegram_bot_db_name }}.sql.gz"
-    kontrolle: "{{ backup_dir }}/30-datenbanken/mysql/kontrolle.txt"
+    quelle: "{{ backup_dir ~ ('/30-datenbanken/mysql' if (backup_dir ~ '/30-datenbanken/mysql') is directory else '') }}"
+    dump: "{{ quelle }}/{{ telegram_bot_db_name }}.sql.gz"
+    kontrolle: "{{ quelle }}/kontrolle.txt"
     # Führt SQL als root in der Datenbank aus. Das Passwort wird im Container gelesen.
     mysql: >-
       docker compose exec -T mysql sh -c
@@ -39,7 +43,7 @@
     - name: Die Sicherung enthält Prüfsummen
       ansible.builtin.assert:
         that: erwartet | length > 0
-        fail_msg: "kontrolle.txt enthält keine Prüfsummen. Die Sicherung ist zu alt, bitte scripts/backup-vps.sh erneut ausführen."
+        fail_msg: "kontrolle.txt enthält keine Prüfsummen, das Ergebnis ließe sich nicht prüfen."
 
     - name: Vorhandene Tabellen zählen
       ansible.builtin.shell:

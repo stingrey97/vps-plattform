@@ -1,0 +1,96 @@
+# Nächtliches Backup von {{ stacks_dir }} mit restic, siehe docs/adr/0008.
+#
+# Gesichert wird das ganze Verzeichnis der Stacks. Ein neuer Dienst ist damit von selbst dabei.
+# Datenbanken lassen sich im laufenden Betrieb nicht als Dateien kopieren: Ein Stack mit
+# Datenbank bringt deshalb ein Skript "backup-vorher" mit, das vor dem Sichern einen Dump in
+# den Ordner des Stacks schreibt.
+
+- name: restic ist installiert
+  ansible.builtin.apt:
+    name: restic
+    state: present
+    install_recommends: false
+
+- name: Verzeichnis für Zugang und Kennwort ist nur für root zugänglich
+  ansible.builtin.file:
+    path: /etc/stack-backup
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Kennwort des Repositorys liegt als Datei vor, nur für root lesbar
+  ansible.builtin.copy:
+    dest: /etc/stack-backup/kennwort
+    content: "{{ backup_restic_password }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Ziel und Zugang des Backups sind eingetragen
+  ansible.builtin.template:
+    src: umgebung.j2
+    dest: /etc/stack-backup/umgebung
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Skripte für Backup und Zugriff auf das Repository sind installiert
+  ansible.builtin.template:
+    src: "{{ item }}.sh.j2"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - stack-backup
+    - stack-restic
+
+- name: Dienst für das Backup ist eingerichtet
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/stack-backup.service
+    content: |
+      # Verwaltet von Ansible (Rolle backup). Nicht von Hand ändern.
+      [Unit]
+      Description=Backup der Stacks mit restic
+      Wants=network-online.target
+      After=network-online.target docker.service
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/stack-backup
+      # Das Backup soll die Anwendungen nicht ausbremsen.
+      Nice=10
+      IOSchedulingClass=idle
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Zeitplan für das Backup ist eingerichtet
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/stack-backup.timer
+    content: |
+      # Verwaltet von Ansible (Rolle backup). Nicht von Hand ändern.
+      [Unit]
+      Description=Nächtliches Backup der Stacks
+
+      [Timer]
+      OnCalendar=*-*-* {{ backup_time }}:00
+      RandomizedDelaySec=10min
+      # War der Server zur geplanten Zeit aus, läuft das Backup nach dem Start.
+      Persistent=true
+
+      [Install]
+      WantedBy=timers.target
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Zeitplan läuft und startet beim Booten
+  ansible.builtin.systemd_service:
+    name: stack-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: true

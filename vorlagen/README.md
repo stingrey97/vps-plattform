@@ -42,6 +42,16 @@ Im Repository der Anwendung:
 Der Schlüssel der Pipeline wird eigens dafür erzeugt und hat keine Passphrase. Das ist
 vertretbar, weil er auf dem Server nichts kann außer dem einen Befehl.
 
+## Daten und Backup
+
+Das nächtliche Backup sichert ganz `/opt/stacks`, ein neuer Stack ist also von selbst dabei.
+Zwei Regeln dazu:
+
+- Dateien, die erhalten bleiben sollen, liegen in `/opt/stacks/<name>/data/` und werden von dort
+  in den Container eingebunden, nicht in einem Docker-Volume.
+- Hat der Stack eine Datenbank, bringt er ein Skript `backup-vorher` mit, das vor dem Backup
+  einen Dump schreibt. Siehe [Backup und Restore](../docs/runbooks/backup-und-restore.md).
+
 ## Rückweg
 
 Im Reiter „Actions“ den Workflow von Hand starten und den Digest der früheren Version eintragen.
