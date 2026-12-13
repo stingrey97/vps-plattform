@@ -1,6 +1,6 @@
 # Fahrplan: Neuaufbau des VPS
 
-Stand: 10.12.2026 · Status: Phase 0 abgeschlossen, Phase 1 in Arbeit
+Stand: 13.12.2026 · Status: Phasen 0 bis 4 abgeschlossen, als Nächstes Phase 5 (Traefik live)
 
 ## Ziel
 
@@ -132,19 +132,20 @@ Ziel: Alles ist getestet, bevor der alte Server gelöscht wird.
 
 - Erledigt: Playbooks für Phase 2 bis 6 (Härtung, Firewall, Docker, Bot-Stack, Einspielen der
   Datenbank, Traefik, Deployweg) und die Vorlage für den Workflow. In der Test-VM laufen sie
-  fehlerfrei und wiederholbar durch, alle 55 Prüfungen aus `ansible/test/check.sh` bestehen,
+  fehlerfrei und wiederholbar durch, alle Prüfungen aus `ansible/test/check.sh` bestehen,
   auch nach einem Neustart der VM.
 - In der VM nicht prüfbar: Zertifikate von Let's Encrypt (die VM ist aus dem Internet nicht
   erreichbar), der Start des Bots (das Image gibt es nur für x86, und das Token ist noch auf dem
   alten Server in Gebrauch) und der Workflow bei GitHub.
-- Offen bei dir: neuer SSH-Schlüssel, Archiv-Sicherung nach iCloud Drive, Sicherungskopie des
-  age-Schlüssels.
+- Erledigt am 11.12.2026: neuer SSH-Schlüssel, Archiv-Sicherung in iCloud Drive, Sicherungskopie
+  des age-Schlüssels.
 
 **Fertig, wenn:** die Probe in der VM fehlerfrei und wiederholbar durchläuft, der Bot dort mit
 den gesicherten Daten startet und die Archiv-Sicherung an zwei Orten liegt.
 
 Bereits geklärt: Die Strato-Konsole als Notfallzugang gibt es. Bei der Neuinstallation wird ein
-öffentlicher SSH-Schlüssel hinterlegt, ein Root-Passwort für SSH gibt es also gar nicht erst.
+öffentlicher SSH-Schlüssel hinterlegt. Strato verlangt dabei auch ein Root-Passwort. Es bleibt
+bestehen, gilt aber nur an der Konsole, weil sshd weder root noch Passwörter zulässt.
 
 ### Phase 2: Neuinstallation und Grundhärtung
 
@@ -193,6 +194,17 @@ Ziel: Der Bot läuft wieder, in einem neu geschriebenen Stack, mit den Daten aus
 
 **Fertig, wenn:** die Prüfsummen stimmen und der Bot antwortet. Der Bot braucht Traefik nicht,
 deshalb kommt er vor Phase 5 zurück.
+
+**Stand 13.12.2026 (Phasen 2 bis 4):** Der Server ist neu installiert und mit `bootstrap.yml` und
+`site.yml` aufgebaut; ein zweiter Lauf ändert nichts. Die Datenbank stammt aus der Sicherung
+`backups/2026-12-11_1057`, die Prüfsummen aller drei Tabellen stimmen. Der Bot war vom 11.12.,
+10:57 Uhr, bis zum 13.12., 11:58 Uhr, offline. Von außen sind nur 22, 80 und 443 erreichbar, root
+und Passwörter werden abgewiesen. Die Strato-Firewall ist seit der Neuinstallation aus, es gilt
+nur noch die Host-Firewall. Nachgewiesen mit einem Testcontainer, der Port 8081 veröffentlicht:
+Die Pakete von außen kommen am Server an, die Verbindung kommt trotzdem nicht zustande. Traefik
+läuft bereits, bekommt aber erst in Phase 5 Zertifikate. Die alten Zugänge auf dem Mac sind noch
+nicht entfernt. In der Test-VM sind die sechs Prüfungen des Deploywegs noch offen, weil die VM
+Docker Hub über IPv4 nicht erreicht; vor Phase 6 erneut prüfen.
 
 ### Phase 5: Traefik
 

@@ -55,7 +55,7 @@ check "sshd: PasswordAuthentication no"                         'remote "sshd -T
 # ist, dass kein Schlüssel darin steht. Die Anmeldung als root verhindert ohnehin sshd.
 check "Schlüsselaustausch ohne quantensicheres Verfahren wird abgewiesen" '! "${SSH_NEU[@]}" -o KexAlgorithms=curve25519-sha256 "$ADMIN@127.0.0.1" true'
 check "Schlüsselaustausch älterer Clients (sntrup761) funktioniert" '"${SSH_NEU[@]}" -o KexAlgorithms=sntrup761x25519-sha512@openssh.com "$ADMIN@127.0.0.1" true'
-check "root hat kein Passwort und keinen Schlüssel"             'remote "passwd -S root" | grep -q "^root L" && ! remote "test -s /root/.ssh/authorized_keys"'
+check "root hat keinen Schlüssel"                               '! remote "test -s /root/.ssh/authorized_keys"'
 
 echo "System"
 check "Swapfile ist aktiv"                                      'remote "swapon --show=NAME --noheadings" | grep -qx /swapfile'
@@ -98,6 +98,8 @@ check "TLS 1.1 lehnt der Server ab"                             '[[ "$(tls tls1_
 check "Dashboard ist von außen nicht erreichbar"                '! offen 8080'
 check "Dashboard antwortet auf dem Server (für den SSH-Tunnel)" '[[ "$(remote "curl -s -o /dev/null -m 5 -w %{http_code} http://127.0.0.1:8080/dashboard/")" == 200 ]]'
 check "Socket-Proxy lässt Traefik lesen"                        'remote "docker exec edge-traefik-1 wget -q -O /dev/null http://socket-proxy:2375/containers/json"'
+# Ein Update von Docker startet Socket und Daemon neu, der Socket ist danach eine neue Datei.
+check "Socket-Proxy erreicht Docker auch nach einem Neustart von Docker" 'remote "systemctl restart docker.socket docker.service" && remote "docker exec edge-traefik-1 wget -q -O /dev/null http://socket-proxy:2375/containers/json"'
 check "Socket-Proxy lässt Traefik nicht schreiben"              '! remote "docker exec edge-traefik-1 wget -q -O /dev/null --post-data=x http://socket-proxy:2375/containers/create"'
 check "Netz des Socket-Proxys hat keinen Weg ins Internet"      '[[ "$(remote "docker network inspect edge-socket --format {{.Internal}}")" == true ]]'
 

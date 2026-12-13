@@ -23,10 +23,15 @@ direkt an.
   entschlüsseln.
 - `vterzenbach` nutzt sudo ohne Passwort. Nur so kann Ansible den Server einrichten, ohne dass
   ein Passwort auf dem Mac hinterlegt oder bei jedem Lauf getippt wird.
-- `vterzenbach` hat zusätzlich ein Passwort, das ausschließlich an der Konsole des Anbieters
-  gilt. Per SSH sind Passwörter abgeschaltet. Im Repository liegt nur der verschlüsselte Hash.
+- Notfallzugang ist die Konsole des Anbieters mit dem Root-Passwort. Der Anbieter verlangt es
+  bei der Installation ohnehin, und es gilt nur dort: sshd lässt weder root noch Passwörter zu.
+  Es liegt im Passwort-Manager, nicht im Repository.
 
 Betrachtete Alternativen:
+
+- **Root-Passwort sperren, Konsolen-Passwort für `vterzenbach`:** ein zweites Passwort ohne
+  Gewinn an Sicherheit, weil `vterzenbach` über sudo ohnehin root ist. Außerdem verweigert Debian
+  bei gesperrtem root die Notfall-Shell, wenn der Server nicht mehr startet.
 
 - **Anderer Port:** bringt keine Sicherheit, nur weniger Einträge im Log, und muss an jeder Stelle
   mitgepflegt werden.
@@ -36,7 +41,10 @@ Betrachtete Alternativen:
 ## Folgen
 
 - Ein erratenes oder gestohlenes Passwort reicht nicht für den Zugang.
-- Geht der Schlüssel verloren, führt nur die Konsole des Anbieters zurück auf den Server.
+- Geht der Schlüssel verloren, führt nur die Konsole des Anbieters mit dem Root-Passwort zurück
+  auf den Server.
+- Das Root-Passwort setzt der Anbieter bei der Installation, nicht Ansible. Nach einer
+  Neuinstallation gilt das dort vergebene.
 - Wer das Konto `vterzenbach` übernimmt, ist root. Der Schutz liegt allein beim SSH-Schlüssel
   und seiner Passphrase.
 - Für das Deployment gibt es einen zweiten, stark eingeschränkten Benutzer, siehe

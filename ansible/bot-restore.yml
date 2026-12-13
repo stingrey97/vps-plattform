@@ -107,5 +107,5 @@
       ansible.builtin.command:
         cmd: docker compose up --detach --wait
         chdir: "{{ stack }}"
-      when: telegram_bot_enabled
+      when: telegram_bot_enabled | bool
       changed_when: true

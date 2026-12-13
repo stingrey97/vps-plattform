@@ -25,6 +25,9 @@ Traefik ist der einzige Container, der Ports nach außen veröffentlicht (80 und
 
 ## Folgen
 
+- Der Socket-Proxy bindet nicht die Socket-Datei von Docker ein, sondern ein eigenes Verzeichnis,
+  in dem der Socket zusätzlich liegt. Bei einem Update von Docker legt systemd den Socket neu an,
+  und eine eingebundene Datei würde dann ins Leere zeigen.
 - Eine neue Anwendung braucht drei Labels (einschalten, Hostname, Port), keine Änderung an
   Traefik selbst.
 - Wer Traefik übernimmt, hat keinen schreibenden Zugriff auf Docker und damit nicht auf den Host.

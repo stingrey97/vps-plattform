@@ -29,6 +29,8 @@ stacks_dir: /opt/stacks
 docker_log_max_size: 10m
 docker_log_max_file: "3"
 docker_proxy_network: proxy
+# Hier liegt der Docker-Socket für Container, die die Docker-API brauchen (nur der Socket-Proxy)
+docker_socket_dir: /run/docker-socket
 
 # --- Traefik ------------------------------------------------------------------
 # Feste Versionen, per Digest festgelegt. Bewusst anheben, nicht nebenbei.

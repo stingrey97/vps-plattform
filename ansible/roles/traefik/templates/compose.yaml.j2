@@ -40,8 +40,11 @@ services:
     restart: unless-stopped
     environment:
       CONTAINERS: 1
+      SOCKET_PATH: /docker-socket/docker.sock
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Das Verzeichnis, nicht die Socket-Datei: Nach einem Update von Docker ist der Socket
+      # eine neue Datei, und die sieht der Container nur über das Verzeichnis.
+      - {{ docker_socket_dir }}:/docker-socket:ro
     networks:
       - socket
     read_only: true

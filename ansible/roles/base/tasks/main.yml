@@ -35,17 +35,9 @@
     path: /root/.ssh/authorized_keys
     state: absent
 
-- name: root hat kein gültiges Passwort
-  ansible.builtin.user:
-    name: root
-    password_lock: true
-
-- name: Notfall-Passwort des Admin-Benutzers für die Konsole des Anbieters ist gesetzt
-  ansible.builtin.user:
-    name: "{{ admin_user }}"
-    password: "{{ admin_password_hash }}"
-  when: admin_password_hash is defined
-  no_log: true
+# Das Root-Passwort aus der Installation bleibt bewusst bestehen. Es gilt nur an der Konsole des
+# Anbieters, denn sshd lässt weder root noch Passwörter zu. Mit gesperrtem root gäbe es dort
+# auch keine Notfall-Shell, wenn der Server nicht mehr startet. Siehe docs/adr/0003.
 
 # --- Swap ---------------------------------------------------------------------
 

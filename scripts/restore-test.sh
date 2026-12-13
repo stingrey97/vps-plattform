@@ -35,7 +35,12 @@ log "Sicherung: $B"
 (cd "$B" && shasum -a 256 -c MANIFEST.sha256 | grep -v ': OK$' && { echo "FEHLER: Prüfsummen stimmen nicht" >&2; exit 1; } || echo "Prüfsummen in Ordnung")
 
 log "MySQL-Image aus der Sicherung laden"
-gzip -dc "$B/40-images/mysql_8.0.tar.gz" | docker load
+# Sicherungen mit --no-images enthalten kein Image, dann gilt das der neuesten Sicherung mit Images.
+IMAGE="$B/40-images/mysql_8.0.tar.gz"
+[[ -f "$IMAGE" ]] || IMAGE="$(ls "$ROOT"/backups/*/40-images/mysql_8.0.tar.gz 2>/dev/null | tail -n 1)"
+[[ -n "$IMAGE" ]] || { echo "FEHLER: kein gesichertes MySQL-Image gefunden" >&2; exit 1; }
+echo "Image: $IMAGE"
+gzip -dc "$IMAGE" | docker load
 
 log "Leere Datenbank mit den gesicherten Secrets starten"
 docker run -d --name "$NAME" --platform linux/amd64 \

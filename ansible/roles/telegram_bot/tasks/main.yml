@@ -43,7 +43,7 @@
 
 - name: Stack läuft
   ansible.builtin.command:
-    cmd: "docker compose up --detach --wait {{ telegram_bot_enabled | ternary('', 'mysql') }}"
+    cmd: "docker compose up --detach --wait {{ telegram_bot_enabled | bool | ternary('', 'mysql') }}"
     chdir: "{{ stacks_dir }}/telegram-bot"
   register: telegram_bot_up
   changed_when: telegram_bot_up.stderr is search('Created|Started|Recreated|Pulled')

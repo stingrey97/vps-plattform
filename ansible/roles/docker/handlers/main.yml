@@ -1,4 +1,12 @@
-- name: Docker neu starten
+- name: Einstellungen von systemd neu einlesen
   ansible.builtin.systemd_service:
-    name: docker
-    state: restarted
+    daemon_reload: true
+  listen: Docker neu starten
+
+# Socket und Daemon in einem Schritt: Eine Änderung am Socket greift erst, wenn systemd ihn neu
+# anlegt, und der Daemon muss ihn danach neu übernehmen. Die Container laufen dabei weiter
+# (live-restore).
+- name: Socket und Daemon von Docker neu starten
+  ansible.builtin.command: systemctl restart docker.socket docker.service
+  changed_when: true
+  listen: Docker neu starten

@@ -23,6 +23,29 @@
     install_recommends: false
     update_cache: "{{ docker_repo is changed }}"
 
+- name: Verzeichnis für Ergänzungen zu docker.socket existiert
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.socket.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Container, die die Docker-API brauchen, binden dieses Verzeichnis ein statt der Socket-Datei.
+# Bei einem Update von Docker legt systemd den Socket neu an. Eine eingebundene Datei zeigt
+# dann ins Leere, ein eingebundenes Verzeichnis enthält den neuen Socket.
+- name: Docker-Socket liegt zusätzlich in einem eigenen Verzeichnis
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.socket.d/10-eigenes-verzeichnis.conf
+    content: |
+      # Verwaltet von Ansible (Rolle docker). Nicht von Hand ändern.
+      [Socket]
+      ListenStream={{ docker_socket_dir }}/docker.sock
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Docker neu starten
+
 - name: Einstellungen des Docker-Daemons sind gesetzt
   ansible.builtin.template:
     src: daemon.json.j2
