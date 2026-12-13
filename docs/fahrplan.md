@@ -1,6 +1,6 @@
 # Fahrplan: Neuaufbau des VPS
 
-Stand: 13.12.2026 · Status: Phasen 0 bis 4 abgeschlossen, als Nächstes Phase 5 (Traefik live)
+Stand: 13.12.2026 · Status: Phasen 0 bis 5 abgeschlossen, als Nächstes Phase 6 (Deployweg für CI/CD)
 
 ## Ziel
 
@@ -50,7 +50,7 @@ Die Empfehlung gilt, solange du nichts anderes sagst.
 | E2 | Repository öffentlich auf GitHub? | **Ja**, ohne Backups, Secrets nur verschlüsselt. Erst veröffentlichen, wenn der Server steht. |
 | E3 | Secrets im Repository? | **Verschlüsselt mit SOPS und age.** Der Schlüssel liegt nur auf dem Mac. |
 | E4 | Deployweg | **GitHub Actions baut das Image, legt es in die GitHub-Registry, und meldet sich per SSH als eigener Benutzer `deploy` an.** Dieser Benutzer darf genau einen Befehl ausführen: einen Stack aktualisieren. Auf dem Server wird nie gebaut. |
-| E5 | Namensschema | `terzenbach.com` und `www` fürs Portfolio, `<name>.terzenbach.com` je Anwendung, `test.terzenbach.com` für Testumgebungen. Dazu ein Wildcard-Eintrag im DNS, damit neue Anwendungen keinen DNS-Schritt brauchen. |
+| E5 | Namensschema | `terzenbach.com` und `www` fürs Portfolio, `<name>.terzenbach.com` je Anwendung, `test.terzenbach.com` für Testumgebungen. Je Anwendung eine eigene Subdomain im DNS: Die Domainverwaltung von Strato nimmt `*` als Subdomain nicht an (13.12.2026). Ein Wildcard ginge nur mit einem anderen DNS-Anbieter. |
 | E6 | Name des Admin-Benutzers | **Entschieden:** `vterzenbach`. |
 | E7 | Zweite Kopie der Sicherung und späterer Backups | **Entschieden:** tägliche Backups automatisch vom Server nach **AWS S3** (Frankfurt), verschlüsselt mit restic, mit harter Kostengrenze von 20 Dollar je Projekt. Details siehe unten. Die Archiv-Sicherung des alten Servers geht in Phase 1 verschlüsselt nach iCloud Drive. |
 | E8 | Telegram-Bot bis zum Rework | **Entschieden:** läuft übergangsweise weiter und kommt so schnell wie möglich zurück (Phase 4). |
@@ -216,11 +216,20 @@ Ziel: Ein schlanker, sicherer Einstiegspunkt, an den sich Anwendungen per Label 
 | HTTP leitet auf HTTPS um, TLS ab 1.2, HSTS, Sicherheits-Header als gemeinsame Middleware | Claude |
 | Zertifikate von Let's Encrypt, erst gegen deren Testsystem, dann produktiv | Claude |
 | Dashboard nicht öffentlich, nur über SSH-Tunnel | Claude |
-| DNS: Wildcard-Eintrag und CAA für Let's Encrypt | du |
+| DNS: je Anwendung eine Subdomain. Einen CAA-Eintrag bietet Strato nicht an | du |
 | Strato-Firewall abschalten, danach Portscan von außen | du, dann Claude |
 
 **Fertig, wenn:** ein Minimal-Dienst über HTTPS mit gültigem Zertifikat antwortet, ein unbekannter
 Hostname 404 liefert und der Portscan nach dem Abschalten unverändert ist.
+
+**Stand 13.12.2026:** Erfüllt. Der Minimal-Dienst `whoami` antwortet unter
+`https://test.terzenbach.com` mit einem gültigen Zertifikat von Let's Encrypt, über IPv4 und IPv6.
+Der Ablauf lief zuerst gegen das Testsystem, danach produktiv (`traefik_acme_ca: production`).
+HTTP leitet um, die Sicherheits-Header sind gesetzt, TLS 1.1 wird abgelehnt, ein unbekannter
+Hostname liefert 404, offen sind nur 22, 80 und 443. Ausgerollt wurde der Dienst mit dem
+Deploy-Skript, aufgerufen als Admin; der Weg über den Benutzer `deploy` und GitHub folgt in
+Phase 6. Einen CAA-Eintrag gibt es nicht, weil Strato ihn nicht anbietet. `terzenbach.com` selbst
+hat noch keine Anwendung und damit kein Zertifikat.
 
 ### Phase 6: Deployweg für CI/CD
 

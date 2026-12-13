@@ -39,7 +39,7 @@ traefik_socket_proxy_image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b5
 # Zertifikate von Let's Encrypt. "staging" ist deren Testsystem: gleicher Ablauf,
 # großzügige Limits, aber Zertifikate, denen kein Browser traut. Für den Betrieb: production.
 traefik_acme_enabled: true
-traefik_acme_ca: staging
+traefik_acme_ca: production
 traefik_acme_ca_servers:
   staging: https://acme-staging-v02.api.letsencrypt.org/directory
   production: https://acme-v02.api.letsencrypt.org/directory
