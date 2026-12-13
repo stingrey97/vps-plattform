@@ -202,8 +202,8 @@ deshalb kommt er vor Phase 5 zurück.
 und Passwörter werden abgewiesen. Die Strato-Firewall ist seit der Neuinstallation aus, es gilt
 nur noch die Host-Firewall. Nachgewiesen mit einem Testcontainer, der Port 8081 veröffentlicht:
 Die Pakete von außen kommen am Server an, die Verbindung kommt trotzdem nicht zustande. Traefik
-läuft bereits, bekommt aber erst in Phase 5 Zertifikate. Die alten Zugänge auf dem Mac sind noch
-nicht entfernt. In der Test-VM sind die sechs Prüfungen des Deploywegs noch offen, weil die VM
+läuft bereits, bekommt aber erst in Phase 5 Zertifikate. Die alten Zugänge auf dem Mac sind
+entfernt: alter Schlüssel, seine Passphrase im Schlüsselbund und der alte Host-Key. In der Test-VM sind die sechs Prüfungen des Deploywegs noch offen, weil die VM
 Docker Hub über IPv4 nicht erreicht; vor Phase 6 erneut prüfen.
 
 ### Phase 5: Traefik
