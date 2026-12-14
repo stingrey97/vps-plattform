@@ -35,6 +35,25 @@ Ein Backup sofort auslösen:
 ssh vps sudo stack-backup
 ```
 
+## Meldung, wenn das Backup ausfällt
+
+Das Backup meldet Beginn und Ergebnis an einen Wächter außerhalb des Servers
+([healthchecks.io](https://healthchecks.io)). Der Wächter benachrichtigt per E-Mail, wenn
+
+- das Backup einen Fehler meldet, oder
+- die Meldung ausbleibt, etwa weil der Zeitplan nicht läuft oder der Server aus ist.
+
+Die Adresse, an die gemeldet wird, steht verschlüsselt in `ansible/secrets.sops.yaml`
+(`backup_ping_url`); eintragen mit
+[scripts/backup-waechter-eintragen.sh](../../scripts/backup-waechter-eintragen.sh). Ist der
+Wächter nicht erreichbar, läuft das Backup trotzdem durch.
+
+Nach einem Alarm zuerst ins Protokoll sehen:
+
+```bash
+ssh vps sudo journalctl -u stack-backup.service -n 50
+```
+
 ## Datenbank des Bots zurückspielen
 
 Alle Befehle auf dem Mac, im Ordner `ansible/`.
@@ -100,8 +119,6 @@ Sicherheitsanmeldeinformationen; den alten dort löschen, den neuen mit dem Skri
 
 ## Offen
 
-- Ein fehlgeschlagenes Backup steht im Journal und in `systemctl --failed`, meldet sich aber
-  noch nicht von selbst.
 - Das Ausgabenlimit bei AWS ist noch nicht gesetzt; es setzt den bezahlten Tarif voraus.
 - Ein Restore aus dem echten Bucket in eine leere Datenbank ist nicht geprobt, nur der Weg
   dorthin in der Test-VM und das Lesen des Dumps aus dem Bucket.

@@ -23,6 +23,8 @@ all:
       # Das Backup geht hier in ein Verzeichnis der VM statt nach S3.
       backup_enabled: true
       backup_repository: /srv/restic-probe
+      # Statt des Wächters nimmt in der VM test/ping-probe.py die Meldungen entgegen.
+      backup_ping_url: http://127.0.0.1:8099/probe
 
       # Die VM ist aus dem Internet nicht erreichbar, Let's Encrypt könnte nichts prüfen.
       # Traefik antwortet hier mit seinem selbst erzeugten Zertifikat.

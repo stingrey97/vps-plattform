@@ -10,13 +10,27 @@
 #
 # Endet mit 0, wenn alles gesichert ist. Scheitert ein Dump, wird der Rest trotzdem gesichert,
 # und das Skript endet mit 1.
+#
+# Liegt in /etc/stack-backup/melde-adresse die Adresse eines Wächters (healthchecks.io), meldet
+# das Skript dort Beginn und Ergebnis. Bleibt die Meldung aus oder lautet sie auf Fehler,
+# benachrichtigt der Wächter. So fällt auch ein Backup auf, das gar nicht erst startet.
 
 set -euo pipefail
 umask 077
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
 readonly STACKS={{ stacks_dir }}
+readonly MELDE_DATEI=/etc/stack-backup/melde-adresse
 restic() { /usr/local/sbin/stack-restic "$@"; }
+melde() {
+  [[ -r $MELDE_DATEI ]] || return 0
+  curl -fsS -m 10 --retry 3 -o /dev/null "$(<"$MELDE_DATEI")$1" \
+    || echo "Hinweis: Die Meldung an den Wächter ist nicht angekommen." >&2
+}
+
+# Am Ende geht der Status des Skripts an den Wächter, auch wenn es vorzeitig abbricht.
+trap 'melde "/$?"' EXIT
+melde /start
 
 fehler=0
 for skript in "$STACKS"/*/backup-vorher; do

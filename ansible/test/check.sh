@@ -128,6 +128,9 @@ check "Alte Images werden aufgeräumt"                           '[[ "$(remote "
 echo "Backup"
 check "Zeitplan für das Backup läuft"                           'remote "systemctl is-active stack-backup.timer" | grep -qx active'
 check "Zugang zum Backup-Ziel ist nur für root lesbar"          '[[ "$(remote "stat -c %a%U /etc/stack-backup/umgebung /etc/stack-backup/kennwort" | tr -d "\n")" == 600root600root ]]'
+# Statt des Wächters lauscht in der VM ein kleiner Empfänger und notiert die Meldungen.
+"${SSH[@]}" "$ADMIN@127.0.0.1" 'sudo tee /run/ping-probe.py >/dev/null' < "$(dirname "$0")/ping-probe.py"
+remote 'truncate -s 0 /run/ping-probe.log 2>/dev/null; systemctl reset-failed ping-probe 2>/dev/null; systemd-run --quiet --unit ping-probe python3 /run/ping-probe.py && sleep 1'
 check "Backup läuft durch"                                      'remote "stack-backup"'
 check "Das Backup enthält Compose-Datei, Secrets und Dump"      '[[ "$(remote "stack-restic ls latest /opt/stacks/telegram-bot --recursive" | grep -cE "/(compose.yaml|secrets/api_key|backup/tape_bot_db.sql.gz|backup/kontrolle.txt)$")" == 4 ]]'
 check "Der Dump aus dem Backup ist vollständig"                 'remote "stack-restic dump latest /opt/stacks/telegram-bot/backup/tape_bot_db.sql.gz | gzip -dc | tail -n 1" | grep -q "Dump completed"'
@@ -135,6 +138,9 @@ check "Der Dump aus dem Backup ist vollständig"                 'remote "stack-
 remote 'mkdir -p /opt/stacks/kaputt && printf "#!/bin/sh\nexit 1\n" > /opt/stacks/kaputt/backup-vorher && chmod 750 /opt/stacks/kaputt/backup-vorher'
 check "Scheitert ein Dump, meldet das Backup einen Fehler"      '! remote "stack-backup"'
 remote 'rm /opt/stacks/kaputt/backup-vorher && rmdir /opt/stacks/kaputt'
+check "Das Backup meldet Beginn und Erfolg an den Wächter"      '[[ "$(remote "head -n 2 /run/ping-probe.log" | tr "\n" " ")" == "/probe/start /probe/0 " ]]'
+check "Ein gescheitertes Backup meldet den Fehler"              '[[ "$(remote "tail -n 2 /run/ping-probe.log" | tr "\n" " ")" == "/probe/start /probe/1 " ]]'
+remote 'systemctl stop ping-probe'
 
 echo
 if (( fehler == 0 )); then echo "Alle Prüfungen bestanden."; else echo "$fehler Prüfung(en) fehlgeschlagen."; fi

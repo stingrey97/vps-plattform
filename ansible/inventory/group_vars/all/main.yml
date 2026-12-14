@@ -69,6 +69,9 @@ backup_time: "02:30"
 backup_keep_daily: 7
 backup_keep_weekly: 4
 backup_keep_monthly: 6
+# Adresse beim Wächter (healthchecks.io), an die das Backup Beginn und Ergebnis meldet.
+# Der echte Wert steht in secrets.sops.yaml; leer heißt: keine Meldung.
+backup_ping_url: ""
 
 # --- Telegram-Bot -------------------------------------------------------------
 # Beide Images sind per Digest auf den Stand des alten Servers vom 08.12.2026 festgelegt.

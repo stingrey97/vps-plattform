@@ -15,7 +15,7 @@ Der vollständige Zustand des Servers als Code. Begründung: [ADR 0001](../docs/
 | `secrets.sops.yaml` | Secrets, verschlüsselt mit SOPS und age |
 | `roles/` | `base` (System, SSH), `firewall` (nftables), `docker`, `telegram_bot`, `traefik` (Stack edge), `deploy` (Deployweg und Anwendungs-Stacks), `backup` (nächtliches Backup nach S3) |
 | `test/vm.sh` | lokale Test-VM anlegen und löschen |
-| `test/check.sh` | prüft die Test-VM von außen und innen, 62 Kriterien |
+| `test/check.sh` | prüft die Test-VM von außen und innen, 64 Kriterien |
 
 ## Voraussetzungen auf dem Mac
 

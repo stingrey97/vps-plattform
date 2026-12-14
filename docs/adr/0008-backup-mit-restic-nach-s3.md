@@ -32,7 +32,9 @@ S3-Bucket bei AWS in der Region Stockholm (`eu-north-1`).
   den Server übernimmt. Object Lock war zunächst vorgesehen und entfällt: Es schützt zusätzlich
   vor dem AWS-Konto selbst, und das Zusammenspiel mit restic ist hier nicht erprobt.
 - Aufbewahrt werden 7 tägliche, 4 wöchentliche und 6 monatliche Stände.
-- Ein ausgefallenes Backup soll sich melden. Das ist noch nicht umgesetzt (Stand 13.12.2026).
+- Ein ausgefallenes Backup meldet sich: Das Backup-Skript meldet Beginn und Ergebnis an einen
+  Wächter außerhalb des Servers (healthchecks.io). Der benachrichtigt bei einem Fehler und auch
+  dann, wenn die Meldung ausbleibt.
 - Der Restore ist in der Test-VM geprobt und Teil von `ansible/test/check.sh`.
 - Das AWS-Konto hat eine harte Kostengrenze je Projekt. Backup und Experimente liegen in
   getrennten Projekten.

@@ -70,7 +70,8 @@ Ein Zeitplan auf dem Server sichert jede Nacht die Bot-Datenbank, `/opt/stacks` 
 - **Schutz vor Löschen:** Versionierung; der Schlüssel vom Server darf keine älteren Versionen
   entfernen (siehe ADR 0008, ursprünglich war Object Lock vorgesehen).
 - **Aufbewahrung:** 7 tägliche, 4 wöchentliche und 6 monatliche Stände.
-- **Fehlschläge:** Ein Backup, das ausfällt, soll sich melden. Noch offen.
+- **Fehlschläge:** Ein Backup, das ausfällt oder gar nicht läuft, meldet ein Wächter außerhalb
+  des Servers (healthchecks.io).
 
 **Kosten und Kostengrenze** (Stand 10.12.2026):
 
@@ -277,8 +278,10 @@ Dump darin ist vollständig, und seine Prüfsummen stimmen mit der laufenden Dat
 Das Zurückspielen ist in der Test-VM geprobt (gelöschte Datensätze wiederhergestellt), dort gegen
 ein lokales Verzeichnis statt S3. Bucket, Aufräumregel, Benutzer und Richtlinie sind von Hand in
 der AWS-Konsole angelegt.
-Offen: Meldung bei Fehlschlag, Ausgabenlimit bei AWS (braucht den bezahlten Tarif),
-Verfügbarkeits-Check, Hinweise auf neue Versionen.
+Seit dem 14.12.2026 meldet das Backup Beginn und Ergebnis an einen Wächter außerhalb des
+Servers (healthchecks.io); ein absichtlich gescheitertes Backup kam dort als Fehler an.
+Offen: Ausgabenlimit bei AWS (braucht den bezahlten Tarif), Verfügbarkeits-Check im
+Minutentakt, Hinweise auf neue Versionen.
 
 ### Phase 8: Dokumentation abschließen
 

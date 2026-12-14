@@ -5,9 +5,11 @@
 # Datenbank bringt deshalb ein Skript "backup-vorher" mit, das vor dem Sichern einen Dump in
 # den Ordner des Stacks schreibt.
 
-- name: restic ist installiert
+- name: restic und curl sind installiert
   ansible.builtin.apt:
-    name: restic
+    name:
+      - restic
+      - curl
     state: present
     install_recommends: false
 
@@ -36,6 +38,23 @@
     group: root
     mode: "0600"
   no_log: true
+
+# Wer die Adresse kennt, kann dem Wächter ein gelungenes Backup vortäuschen.
+- name: Adresse des Wächters liegt vor, nur für root lesbar
+  ansible.builtin.copy:
+    dest: /etc/stack-backup/melde-adresse
+    content: "{{ backup_ping_url }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: backup_ping_url | length > 0
+
+- name: Ohne Wächter gibt es keine Adresse
+  ansible.builtin.file:
+    path: /etc/stack-backup/melde-adresse
+    state: absent
+  when: backup_ping_url | length == 0
 
 - name: Skripte für Backup und Zugriff auf das Repository sind installiert
   ansible.builtin.template:
