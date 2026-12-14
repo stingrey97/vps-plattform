@@ -58,6 +58,20 @@
 - name: Docker läuft mit den aktuellen Einstellungen
   ansible.builtin.meta: flush_handlers
 
+# Docker kommt aus einer eigenen Paketquelle. Ohne diesen Eintrag aktualisieren die
+# automatischen Updates nur Pakete von Debian, und Docker bliebe auf dem Stand der Installation.
+- name: Automatische Updates erfassen auch die Paketquelle von Docker
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/53unattended-upgrades-docker
+    content: |
+      // Verwaltet von Ansible (Rolle docker).
+      Unattended-Upgrade::Origins-Pattern {
+          "origin=Docker,label=Docker CE";
+      };
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Docker läuft und startet beim Booten
   ansible.builtin.systemd_service:
     name: docker

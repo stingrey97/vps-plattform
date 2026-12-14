@@ -1,0 +1,20 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Renovate meldet neue Versionen der Container-Images als Pull Request.",
+    "Die Images stehen als Variablen im Ansible-Inventar, mit Version und Prüfsumme.",
+    "Ausgerollt wird nichts automatisch: Pull Request übernehmen, dann site.yml laufen lassen."
+  ],
+  "extends": ["config:recommended"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Container-Images in den Ansible-Variablen (Name:Version@Prüfsumme)",
+      "managerFilePatterns": ["/^ansible/inventory/group_vars/all/main\\.yml$/"],
+      "matchStrings": [
+        "_image:\\s+(?<depName>[^\\s:@]+):(?<currentValue>[^\\s@]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}

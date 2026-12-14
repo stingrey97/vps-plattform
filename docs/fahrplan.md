@@ -280,8 +280,13 @@ ein lokales Verzeichnis statt S3. Bucket, Aufräumregel, Benutzer und Richtlinie
 der AWS-Konsole angelegt.
 Seit dem 14.12.2026 meldet das Backup Beginn und Ergebnis an einen Wächter außerhalb des
 Servers (healthchecks.io); ein absichtlich gescheitertes Backup kam dort als Fehler an.
-Offen: Ausgabenlimit bei AWS (braucht den bezahlten Tarif), Verfügbarkeits-Check im
-Minutentakt, Hinweise auf neue Versionen.
+Docker selbst ist seit dem 14.12.2026 in die automatischen Updates aufgenommen; vorher erfassten
+sie nur Pakete von Debian. Für die Container-Images liegt `renovate.json` im Repository: Renovate
+schlägt neue Versionen von Traefik, Socket-Proxy und MySQL als Pull Request vor. Das wirkt erst,
+wenn das Repository bei GitHub liegt und Renovate dort zugelassen ist (Phase 8); gegen GitHub
+ist die Konfiguration nicht gelaufen.
+Offen: Ausgabenlimit bei AWS (braucht den bezahlten Tarif), Verfügbarkeits-Check im Minutentakt,
+MySQL 8.0 ist auf dem Stand 8.0.46 gepinnt (prüfen, wie lange die Reihe noch gepflegt wird).
 
 ### Phase 8: Dokumentation abschließen
 

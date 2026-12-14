@@ -38,7 +38,9 @@ check() { if eval "$2" >/dev/null 2>&1; then ok "$1"; else bad "$1"; fi; }
 remote() { "${SSH[@]}" "$ADMIN@127.0.0.1" sudo bash -c "$(printf '%q' "$1")"; }
 offen() { nc -z -G 3 "$VM_IP" "$1" >/dev/null 2>&1; }
 # HTTP-Status einer Anfrage an die VM; der Hostname wird auf ihre Adresse umgebogen.
-status() { curl -sk -m 8 -o /dev/null -w '%{http_code}' --resolve "$APP:443:$VM_IP" --resolve "$APP:80:$VM_IP" "$@"; }
+# Die Anfrage geht von der VM selbst aus: Traefik nimmt nur quantensichere Schlüsselaushandlung
+# an, und das curl von macOS beherrscht sie nicht.
+status() { remote "curl -sk -m 8 -o /dev/null -w '%{http_code}' --resolve $APP:443:$VM_IP --resolve $APP:80:$VM_IP $1"; }
 # Wartet, bis die Anwendung über HTTPS antwortet: Nach einem Neustart des Containers
 # braucht Traefik ein paar Sekunden, bis es ihn wieder kennt.
 antwortet() { local i; for i in {1..15}; do [[ "$(status "https://$APP/")" == 200 ]] && return 0; sleep 1; done; return 1; }
@@ -90,11 +92,12 @@ echo "Traefik"
 check "Traefik läuft und ist gesund"                            'remote "docker ps --filter name=edge-traefik --format {{.Status}}" | grep -q healthy'
 check "HTTP leitet auf HTTPS um"                                '[[ "$(curl -s -m 8 -o /dev/null -w "%{http_code} %{redirect_url}" --resolve "$APP:80:$VM_IP" "http://$APP/pfad")" =~ ^30[18]\ https://$APP/pfad$ ]]'
 check "Unbekannter Hostname liefert 404"                        '[[ "$(status "https://$VM_IP/")" == 404 ]]'
-# Aus der VM heraus, mit herabgesetzter Sicherheitsstufe: Aktuelle Clients sprechen TLS 1.1
-# von sich aus nicht mehr, die Ablehnung soll aber nachweislich vom Server kommen.
-tls() { remote "openssl s_client -connect 127.0.0.1:443 -$1 -cipher DEFAULT@SECLEVEL=0 </dev/null 2>&1"; }
-check "TLS 1.3 und 1.2 werden angeboten"                        '[[ "$(tls tls1_3)" == *"Protocol  : TLSv1.3"* && "$(tls tls1_2)" == *"Protocol  : TLSv1.2"* ]]'
-check "TLS 1.1 lehnt der Server ab"                             '[[ "$(tls tls1_1)" == *"alert protocol version"* ]]'
+# Aus der VM heraus. Die Ablehnung soll nachweislich vom Server kommen, deshalb wird jeweils
+# auf dessen Alarm geprüft.
+tls() { remote "openssl s_client -connect 127.0.0.1:443 $1 </dev/null 2>&1"; }
+check "TLS 1.3 mit quantensicherer Schlüsselaushandlung gelingt" '[[ "$(tls "-tls1_3 -groups X25519MLKEM768")" == *"Negotiated TLS1.3 group: X25519MLKEM768"*"New, TLSv1.3"* ]]'
+check "Klassische Schlüsselaushandlung lehnt der Server ab"     '[[ "$(tls "-tls1_3 -groups X25519:P-256:P-384")" == *"alert handshake failure"* ]]'
+check "TLS 1.2 lehnt der Server ab"                             '[[ "$(tls "-tls1_2")" == *"alert protocol version"* ]]'
 check "Dashboard ist von außen nicht erreichbar"                '! offen 8080'
 check "Dashboard antwortet auf dem Server (für den SSH-Tunnel)" '[[ "$(remote "curl -s -o /dev/null -m 5 -w %{http_code} http://127.0.0.1:8080/dashboard/")" == 200 ]]'
 check "Socket-Proxy lässt Traefik lesen"                        'remote "docker exec edge-traefik-1 wget -q -O /dev/null http://socket-proxy:2375/containers/json"'
@@ -113,7 +116,7 @@ check "Der feste Befehl gilt nicht für den Admin"               'remote "sshd -
 check "sudo erlaubt deploy nichts außer dem Deploy-Skript"      '! remote "sudo -n -u deploy sudo -n /usr/bin/id" && remote "sudo -n -l -U deploy" | grep -q "NOPASSWD: /usr/local/sbin/stack-deploy \"\"$"'
 check "Deployment einer Version gelingt"                        '[[ "$(deploy "whoami $WHOAMI_ALT")" == 0 ]]'
 check "Anwendung antwortet über HTTPS unter ihrem Hostnamen"    'antwortet'
-check "Antwort trägt die Sicherheits-Header"                    'curl -skI -m 8 --resolve "$APP:443:$VM_IP" "https://$APP/" | grep -qi "^strict-transport-security: max-age=31536000"'
+check "Antwort trägt die Sicherheits-Header"                    'remote "curl -skI -m 8 --resolve $APP:443:$VM_IP https://$APP/" | grep -qi "^strict-transport-security: max-age=31536000"'
 check "Deployment der nächsten Version gelingt"                 '[[ "$(deploy "whoami $WHOAMI_NEU")" == 0 ]] && remote "docker inspect whoami-app-1 --format {{.Config.Image}}" | grep -q "$WHOAMI_NEU"'
 check "Unbekanntes Image wird abgewiesen, die Anwendung läuft weiter" '[[ "$(deploy "whoami $GIBT_ES_NICHT")" == 69 ]] && antwortet && remote "docker inspect whoami-app-1 --format {{.Config.Image}}" | grep -q "$WHOAMI_NEU"'
 check "Rückweg: die vorherige Version lässt sich wieder ausrollen" '[[ "$(deploy "whoami $WHOAMI_ALT")" == 0 ]] && antwortet && remote "docker inspect whoami-app-1 --format {{.Config.Image}}" | grep -q "$WHOAMI_ALT"'
@@ -125,9 +128,12 @@ remote 'cd /opt/stacks/whoami && cp -p /root/compose.sicher compose.yaml && rm /
 check "Die vorherige Version antwortet danach wieder"           'antwortet && remote "docker inspect whoami-app-1 --format {{.Config.Image}}" | grep -q "$WHOAMI_ALT"'
 check "Alte Images werden aufgeräumt"                           '[[ "$(remote "docker images --quiet traefik/whoami" | sort -u | wc -l)" -le 1 ]]'
 
+check "Automatische Updates erfassen auch Docker"                '[[ "$(remote "unattended-upgrade --dry-run --debug 2>&1 | grep -c \"Checking: docker-ce \\|Allowed origins are:.*origin=Docker,label=Docker CE\"")" -ge 1 ]]'
+
 echo "Backup"
 check "Zeitplan für das Backup läuft"                           'remote "systemctl is-active stack-backup.timer" | grep -qx active'
 check "Zugang zum Backup-Ziel ist nur für root lesbar"          '[[ "$(remote "stat -c %a%U /etc/stack-backup/umgebung /etc/stack-backup/kennwort" | tr -d "\n")" == 600root600root ]]'
+check "Die Test-VM meldet nicht an den echten Wächter"           'remote "grep -qx http://127.0.0.1:8099/probe /etc/stack-backup/melde-adresse"'
 # Statt des Wächters lauscht in der VM ein kleiner Empfänger und notiert die Meldungen.
 "${SSH[@]}" "$ADMIN@127.0.0.1" 'sudo tee /run/ping-probe.py >/dev/null' < "$(dirname "$0")/ping-probe.py"
 remote 'truncate -s 0 /run/ping-probe.log 2>/dev/null; systemctl reset-failed ping-probe 2>/dev/null; systemd-run --quiet --unit ping-probe python3 /run/ping-probe.py && sleep 1'

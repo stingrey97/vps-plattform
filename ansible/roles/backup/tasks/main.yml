@@ -43,18 +43,18 @@
 - name: Adresse des Wächters liegt vor, nur für root lesbar
   ansible.builtin.copy:
     dest: /etc/stack-backup/melde-adresse
-    content: "{{ backup_ping_url }}"
+    content: "{{ backup_melde_adresse }}"
     owner: root
     group: root
     mode: "0600"
   no_log: true
-  when: backup_ping_url | length > 0
+  when: backup_melde_adresse | length > 0
 
 - name: Ohne Wächter gibt es keine Adresse
   ansible.builtin.file:
     path: /etc/stack-backup/melde-adresse
     state: absent
-  when: backup_ping_url | length == 0
+  when: backup_melde_adresse | length == 0
 
 - name: Skripte für Backup und Zugriff auf das Repository sind installiert
   ansible.builtin.template:

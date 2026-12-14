@@ -34,7 +34,7 @@ docker_socket_dir: /run/docker-socket
 
 # --- Traefik ------------------------------------------------------------------
 # Feste Versionen, per Digest festgelegt. Bewusst anheben, nicht nebenbei.
-traefik_image: traefik:v3.8.1@sha256:e7db1d52872c35deece0a5094549bd49ff8f63f940b88b92b9fc6a48a80c729a
+traefik_image: traefik:v3.8.2@sha256:2726607832a1f9475c4b011547ccc27bba3d29bca70841696e46fd3f3cdaf267
 traefik_socket_proxy_image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
 # Zertifikate von Let's Encrypt. "staging" ist deren Testsystem: gleicher Ablauf,
 # großzügige Limits, aber Zertifikate, denen kein Browser traut. Für den Betrieb: production.
@@ -70,8 +70,10 @@ backup_keep_daily: 7
 backup_keep_weekly: 4
 backup_keep_monthly: 6
 # Adresse beim Wächter (healthchecks.io), an die das Backup Beginn und Ergebnis meldet.
-# Der echte Wert steht in secrets.sops.yaml; leer heißt: keine Meldung.
-backup_ping_url: ""
+# Der echte Wert steht als backup_ping_url in secrets.sops.yaml; leer heißt: keine Meldung.
+# Der Umweg über eine zweite Variable ist nötig, damit das Test-Inventar sie überschreiben kann:
+# Werte aus secrets.sops.yaml haben Vorrang vor dem Inventar.
+backup_melde_adresse: "{{ backup_ping_url | default('') }}"
 
 # --- Telegram-Bot -------------------------------------------------------------
 # Beide Images sind per Digest auf den Stand des alten Servers vom 08.12.2026 festgelegt.

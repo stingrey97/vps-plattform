@@ -15,3 +15,4 @@ sie sich ändert, kommt eine neue Notiz dazu, und die alte bekommt den Status �
 | [0007](0007-datenbank-je-anwendung.md) | Eine Datenbank je Anwendung im eigenen Stack | angenommen |
 | [0008](0008-backup-mit-restic-nach-s3.md) | Backups mit restic nach AWS S3 | angenommen |
 | [0009](0009-namensschema-und-dns.md) | Namensschema der Dienste und Wildcard im DNS | angenommen |
+| [0010](0010-nur-quantensichere-tls-verbindungen.md) | Nur TLS 1.3 mit quantensicherer Schlüsselaushandlung | angenommen |

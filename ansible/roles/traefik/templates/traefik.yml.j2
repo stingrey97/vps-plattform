@@ -44,6 +44,16 @@ entryPoints:
   intern:
     address: ":8080"
 
+# Verbindungen von Traefik zu einer Anwendung, falls diese selbst TLS spricht: dieselben
+# Vorgaben wie nach außen. Die Anwendungen hier werden über das interne Docker-Netz per HTTP
+# angesprochen, die Einstellung greift also erst, wenn sich das ändert.
+serversTransport:
+  minVersion: VersionTLS13
+  curvePreferences:
+    - X25519MLKEM768
+    - SecP256r1MLKEM768
+    - SecP384r1MLKEM1024
+
 providers:
   docker:
     endpoint: tcp://socket-proxy:2375

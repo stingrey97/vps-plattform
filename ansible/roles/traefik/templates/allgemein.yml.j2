@@ -24,13 +24,13 @@ http:
 tls:
   options:
     default:
-      minVersion: VersionTLS12
-      # Gilt für TLS 1.2: nur Verfahren mit Forward Secrecy und AEAD.
-      # TLS 1.3 bringt seine eigene, feste Auswahl mit.
-      cipherSuites:
-        - TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
-        - TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
-        - TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
-        - TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
-        - TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256
-        - TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256
+      # Nur TLS 1.3, und nur Schlüsselaushandlung, die auch einem Quantenrechner standhält
+      # (hybrid: klassisches Verfahren plus ML-KEM). Wer den Verkehr heute mitschneidet, kann
+      # ihn damit auch später nicht entschlüsseln. Clients ohne diese Verfahren werden
+      # abgewiesen, siehe docs/adr/0010. Die Verschlüsselungsverfahren von TLS 1.3 sind fest
+      # vorgegeben und alle mit Forward Secrecy und AEAD.
+      minVersion: VersionTLS13
+      curvePreferences:
+        - X25519MLKEM768
+        - SecP256r1MLKEM768
+        - SecP384r1MLKEM1024
