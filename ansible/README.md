@@ -26,10 +26,19 @@ brew install ansible sops age lima gitleaks
 Der age-Schlüssel zum Entschlüsseln liegt unter
 `~/Library/Application Support/sops/age/keys.txt`. Ohne ihn läuft `site.yml` nicht.
 
+Nach dem Klonen einmalig den Commit-Hook einschalten. Er bricht einen Commit ab, in dem ein
+Secret im Klartext steht:
+
+```bash
+git config core.hooksPath .githooks
+```
+
 ## Neuaufbau des Servers
 
 Alle Befehle im Ordner `ansible/`. Es gibt bewusst kein Standard-Inventar: Das Ziel steht bei
 jedem Lauf dabei.
+Der ganze Ablauf mit Vorbereitung und Prüfung steht im Runbook
+[Server neu aufbauen](../docs/runbooks/server-neu-aufbauen.md).
 
 ```bash
 ansible-playbook -i inventory/production.yml bootstrap.yml

@@ -78,6 +78,8 @@ Ein älterer Stand: in Schritt 1 statt `latest` die ID aus `stack-restic snapsho
 
 ## Nach einem Verlust des Servers
 
+Der ganze Ablauf steht unter [Server neu aufbauen](server-neu-aufbauen.md). In Kürze:
+
 1. Server neu aufbauen: `bootstrap.yml`, dann `site.yml`. Der Bot startet dabei nicht, solange
    `-e '{"telegram_bot_enabled": false}'` gesetzt ist.
 2. Die Datenbank wie oben zurückspielen.

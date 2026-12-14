@@ -1,6 +1,6 @@
 # Fahrplan: Neuaufbau des VPS
 
-Stand: 13.12.2026 · Status: Phasen 0 bis 5 abgeschlossen, Phase 6 serverseitig fertig, in Phase 7 (Betrieb) läuft das Backup
+Stand: 14.12.2026 · Status: Phasen 0 bis 5 abgeschlossen, Phase 6 serverseitig fertig, Phase 7 (Betrieb) bis auf den Verfügbarkeits-Check fertig, Phase 8 abgeschlossen, das Repository ist öffentlich
 
 ## Ziel
 
@@ -285,6 +285,8 @@ sie nur Pakete von Debian. Für die Container-Images liegt `renovate.json` im Re
 schlägt neue Versionen von Traefik, Socket-Proxy und MySQL als Pull Request vor. Das wirkt erst,
 wenn das Repository bei GitHub liegt und Renovate dort zugelassen ist (Phase 8); gegen GitHub
 ist die Konfiguration nicht gelaufen.
+Ebenfalls seit dem 14.12.2026 läuft Traefik 3.8.2 und nimmt nur noch TLS 1.3 mit quantensicherer
+Schlüsselaushandlung an ([ADR 0010](adr/0010-nur-quantensichere-tls-verbindungen.md)).
 Offen: Ausgabenlimit bei AWS (braucht den bezahlten Tarif), Verfügbarkeits-Check im Minutentakt,
 MySQL 8.0 ist auf dem Stand 8.0.46 gepinnt (prüfen, wie lange die Reihe noch gepflegt wird).
 
@@ -300,12 +302,18 @@ Ziel: Ein Fremder versteht in zehn Minuten, was hier läuft und warum.
 
 **Fertig, wenn:** der Server sich allein aus dem Repository neu aufbauen lässt.
 
+**Stand 14.12.2026:** README, Diagramm und die vier Runbooks stehen
+([Übersicht](runbooks/README.md)). Was für einen Neuaufbau außerhalb des Repositorys liegen
+muss, zählt [Server neu aufbauen](runbooks/server-neu-aufbauen.md) auf. Der Verlauf ist mit
+gitleaks geprüft, ohne Fund. Seit dem 14.12.2026 ist das Repository öffentlich:
+<https://github.com/stingrey97/vps-plattform>. Renovate ist dort noch nicht zugelassen.
+
 ## Was schiefgehen kann
 
 | Risiko | Gegenmaßnahme |
 |---|---|
 | Aussperren per Firewall oder sshd | zweite Sitzung offen halten, Strato-Konsole vorher geprüft |
-| Server zwischen Installation und Härtung offen | Strato-Firewall bleibt bis Ende Phase 5 an |
+| Server zwischen Installation und Härtung offen | Installation und Härtung laufen an einem Stück. Die Strato-Firewall ist seit der Neuinstallation aus, siehe [ADR 0002](adr/0002-nur-host-firewall.md) |
 | Der `deploy`-Schlüssel bei GitHub wird missbraucht | er darf nur Stacks aktualisieren, keine Shell, kein sudo |
 | Secrets landen im öffentlichen Repository | SOPS von Anfang an, Prüfung des Verlaufs vor der Veröffentlichung |
 | Bot-Daten gehen verloren | Bot vor der letzten Sicherung stoppen, Probe-Restore vor dem Löschen, Sicherung an zwei Orten, Prüfsummen nach dem Einspielen |

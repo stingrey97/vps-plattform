@@ -1,6 +1,6 @@
-# Zielarchitektur
+# Architektur
 
-![Zielarchitektur](zielarchitektur.svg)
+![Architektur](zielarchitektur.svg)
 
 Das Diagramm ist ein UML-Deployment-Diagramm, geschrieben in [PlantUML](https://plantuml.com).
 Es zeigt, was auf dem Server läuft und über welche Schnittstellen die Teile miteinander und mit
@@ -23,8 +23,7 @@ plantuml -tsvg docs/architektur/zielarchitektur.puml
 
 Die Begründungen stehen in den [Architekturentscheidungen](../adr/README.md).
 
-## Annahme
+## Der Bot braucht keinen eingehenden Port
 
-Der Telegram-Bot holt Nachrichten per Long Polling ab und braucht deshalb keinen eingehenden
-Port. Dafür spricht, dass es auf dem alten Server keine Traefik-Route zu ihm gab. Geprüft wird
-das beim Rework des Bots.
+Der Telegram-Bot holt Nachrichten per Long Polling ab. Auf dem Server gibt es keine Route zu ihm
+und keinen offenen Port, und er empfängt und beantwortet Nachrichten trotzdem.

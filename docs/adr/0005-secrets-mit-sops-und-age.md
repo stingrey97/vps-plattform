@@ -18,7 +18,7 @@ gesicherten Kopie, nie im Repository und nie auf dem Server.
 - Ansible entschlüsselt beim Ausrollen und legt die Secrets auf dem Server als Dateien ab, die
   nur root lesen kann.
 - Klartext-Secrets sind über `.gitignore` ausgeschlossen.
-- Vor jedem Commit und in der Pipeline prüft ein Scanner (gitleaks), ob doch ein Secret im
+- Vor jedem Commit prüft ein Scanner (gitleaks), ob doch ein Secret im
   Klartext dabei ist.
 
 Betrachtete Alternative: **Ansible Vault.** Es verschlüsselt ganze Dateien, sodass im Verlauf

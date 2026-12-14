@@ -2,8 +2,8 @@
 ' UML-Deployment-Diagramm der Zielarchitektur.
 ' Rendern:  plantuml -tsvg docs/architektur/zielarchitektur.puml
 
-title Zielarchitektur VPS – Deployment-Sicht mit allen Schnittstellen
-caption Stand 10.12.2026 · Quelle: docs/architektur/zielarchitektur.puml
+title Architektur VPS – Deployment-Sicht mit allen Schnittstellen
+caption Stand 14.12.2026 · Quelle: docs/architektur/zielarchitektur.puml
 
 skinparam shadowing false
 skinparam defaultFontName Helvetica
@@ -35,14 +35,14 @@ node "VPS · KVM · 1 vCPU · 1 GB RAM · 8 GiB Swap · IPv4 + IPv6" <<device>> 
 
     component "**sshd**\nnur Public Key · kein Root-Login\nvterzenbach (Admin) · deploy (ein Befehl)" <<service>> as sshd #F3F3F3
     component "**Deploy-Skript**\nprüft Stack-Namen\nImage holen, Stack neu starten" <<service>> as deploy #F3F3F3
-    component "**Backup-Job**\nsystemd-Timer + restic\nDatenbanken · /opt/stacks · Volumes" <<service>> as backup #F3F3F3
+    component "**Backup-Job**\nsystemd-Timer + restic\nganz /opt/stacks · Dump je Dienst" <<service>> as backup #F3F3F3
 
     node "Docker Engine" <<executionEnvironment>> as docker {
 
       component "**dockerd**\nSchnittstelle: docker.sock\nLog-Rotation · live-restore" <<service>> as dockerd #F3F3F3
 
       frame "Stack **edge**" as s_edge {
-        component "**traefik**\nVersion fest · :80 → :443\nDashboard nicht öffentlich" <<container>> as traefik #E8F1FB
+        component "**traefik**\nVersion fest · :80 → :443\nnur TLS 1.3, quantensicher\nDashboard nicht öffentlich" <<container>> as traefik #E8F1FB
         component "**socket-proxy**\nDocker-API nur lesend" <<container>> as sockproxy #E8F1FB
         database "Volume\n**letsencrypt**" <<volume>> as v_acme #FFF6DA
       }
@@ -66,7 +66,8 @@ cloud "Internet – externe Dienste (nur ausgehende Verbindungen)" as ext {
   component "Let's Encrypt\nACME-API" as le #EAF7EA
   component "Telegram\nBot API" as tg #EAF7EA
   component "Container-Registry\n(GHCR, Docker Hub)" as reg #EAF7EA
-  component "AWS S3 Frankfurt\nBackup-Bucket" as s3 #EAF7EA
+  component "AWS S3 Stockholm\nBackup-Bucket" as s3 #EAF7EA
+  component "healthchecks.io\nWächter für das Backup" as hc #EAF7EA
 }
 
 ' ---------------------------------------------------------------- Eingehend
@@ -81,7 +82,7 @@ traefik   --> app : HTTP\nNetz **proxy**
 traefik   --> sockproxy : HTTP 2375, nur GET\nNetz **socket** (internal)
 sockproxy --> dockerd : docker.sock\n(read-only)
 deploy    --> dockerd : docker.sock\n(compose pull + up)
-backup    --> dockerd : docker.sock\n(Datenbank-Dump)
+backup    --> dockerd : docker.sock\n(Dump-Skripte der Stacks)
 app       --> appdb : Netz **<anwendung>-db**\n(internal)
 bot       --> mysql : MySQL 3306\nNetz **bot-db** (internal)
 
@@ -94,6 +95,7 @@ dockerd ..> reg : HTTPS 443\n(Image pull)
 traefik ..> le : HTTPS 443 (ACME)
 bot     ..> tg : HTTPS 443 (Long Polling)\nNetz **bot-egress**
 backup  ..> s3 : HTTPS 443\n(verschlüsselt mit restic)
+backup  ..> hc : HTTPS 443\n(Beginn und Ergebnis)
 
 ' ---------------------------------------------------------------- Legende
 legend bottom left
