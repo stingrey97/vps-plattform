@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Verwaltet von Ansible (Rolle zustand). Nicht von Hand ändern.
+#
+# Prüft, ob auf dem Server alles läuft, und meldet das Ergebnis an einen Wächter außerhalb
+# (healthchecks.io). Läuft alle {{ zustand_interval_min }} Minuten über stack-zustand.timer, von Hand mit:
+#
+#   sudo stack-zustand
+#
+# Ist alles in Ordnung, geht ein Lebenszeichen an den Wächter. Bleibt es aus, weil der Server
+# aus ist oder kein Netz hat, benachrichtigt der Wächter von sich aus. Findet die Prüfung einen
+# Mangel, wartet sie kurz und prüft erneut: Ein Container, der gerade neu startet, ist kein
+# Alarm. Besteht der Mangel weiter, geht er mit seiner Beschreibung als Fehler an den Wächter.
+#
+# Endet mit 0, wenn alles in Ordnung ist, sonst mit 1.
+
+set -uo pipefail
+umask 077
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+readonly MELDE_DATEI=/etc/stack-zustand/melde-adresse
+# Container, die immer laufen müssen
+readonly ERWARTET=({{ zustand_erwartete_container | join(' ') }})
+readonly PLATTE_MAX={{ zustand_platte_max_prozent }}
+readonly ZERTIFIKAT_MIN_TAGE={{ zustand_zertifikat_min_tage }}
+# Speicher der Zertifikate von Traefik; leer, wenn Traefik keine anfordert
+readonly ZERTIFIKATE="{{ zustand_zertifikate_datei }}"
+readonly VERSUCHE=3
+readonly PAUSE="${STACK_ZUSTAND_PAUSE:-60}"
+
+# Gibt je Mangel eine Zeile aus. Keine Ausgabe heißt: alles in Ordnung.
+pruefe() {
+  local name zustand status code belegt
+
+  if ! docker info >/dev/null 2>&1; then
+    echo "Docker antwortet nicht"
+  else
+{% raw %}
+    for name in "${ERWARTET[@]}"; do
+      if ! zustand=$(docker inspect --format '{{.State.Status}}' "$name" 2>/dev/null); then
+        echo "Container $name fehlt"
+      elif [[ $zustand != running ]]; then
+        echo "Container $name läuft nicht ($zustand)"
+      fi
+    done
+
+    # Auch Container, die nicht in der Liste stehen, etwa aus einem Deployment
+    while IFS=$'\t' read -r name zustand status; do
+      [[ " ${ERWARTET[*]} " == *" $name "* && $zustand != running ]] && continue
+      if [[ $zustand != running ]]; then
+        echo "Container $name läuft nicht ($zustand)"
+      elif [[ $status == *"(unhealthy)"* ]]; then
+        echo "Container $name meldet sich als nicht gesund"
+      fi
+    done < <(docker ps --all --format '{{.Names}}\t{{.State}}\t{{.Status}}')
+{% endraw %}
+  fi
+
+  # Nimmt Traefik Verbindungen an? Irgendeine HTTP-Antwort genügt, auch 404.
+  code=$(curl -sk -m 5 -o /dev/null -w '%{http_code}' https://127.0.0.1/ 2>/dev/null)
+  [[ $code =~ ^[1-5][0-9][0-9]$ ]] || echo "Traefik beantwortet HTTPS nicht"
+
+  belegt=$(df --output=pcent / | tail -n 1 | tr -dc '0-9')
+  (( belegt < PLATTE_MAX )) || echo "Die Platte ist zu $belegt % belegt"
+
+  if [[ -n $ZERTIFIKATE ]]; then
+    if [[ -r $ZERTIFIKATE ]]; then
+      python3 - "$ZERTIFIKATE" "$ZERTIFIKAT_MIN_TAGE" <<'PY'
+import base64, json, subprocess, sys
+
+datei, tage = sys.argv[1], int(sys.argv[2])
+with open(datei) as f:
+    speicher = json.load(f)
+for eintrag in speicher.values():
+    for zertifikat in eintrag.get("Certificates") or []:
+        name = zertifikat["domain"]["main"]
+        pem = base64.b64decode(zertifikat["certificate"])
+        # openssl liest das erste Zertifikat der Kette, also das des Namens selbst
+        gueltig = subprocess.run(
+            ["openssl", "x509", "-noout", "-checkend", str(tage * 86400)],
+            input=pem, capture_output=True,
+        ).returncode == 0
+        if not gueltig:
+            print(f"Das Zertifikat für {name} läuft in weniger als {tage} Tagen ab")
+PY
+    else
+      echo "Der Speicher der Zertifikate fehlt ($ZERTIFIKATE)"
+    fi
+  fi
+
+  # Das Backup meldet sich selbst beim Wächter, es zählt hier nicht doppelt.
+  systemctl list-units --state=failed --plain --no-legend 2>/dev/null \
+    | awk '{print $1}' | grep -vxE 'stack-(backup|zustand)\.service' \
+    | sed 's/^/Der Dienst /; s/$/ ist fehlgeschlagen/'
+}
+
+melde() {
+  [[ -r $MELDE_DATEI ]] || return 0
+  curl -fsS -m 10 --retry 3 -o /dev/null --data-raw "$2" "$(<"$MELDE_DATEI")$1" \
+    || echo "Hinweis: Die Meldung an den Wächter ist nicht angekommen." >&2
+}
+
+maengel=
+for (( versuch = 1; versuch <= VERSUCHE; versuch++ )); do
+  maengel=$(pruefe)
+  [[ -z $maengel ]] && break
+  (( versuch < VERSUCHE )) && sleep "$PAUSE"
+done
+
+if [[ -z $maengel ]]; then
+  echo "Alles in Ordnung."
+  melde "" "Alles in Ordnung."
+  exit 0
+fi
+
+echo "$maengel" >&2
+melde /fail "$maengel"
+exit 1

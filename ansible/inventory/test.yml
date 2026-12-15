@@ -25,6 +25,9 @@ all:
       backup_repository: /srv/restic-probe
       # Statt des Wächters nimmt in der VM test/ping-probe.py die Meldungen entgegen.
       backup_melde_adresse: http://127.0.0.1:8099/probe
+      zustand_melde_adresse: http://127.0.0.1:8099/zustand
+
+      adguard_host: dns.test.internal
 
       # Die VM ist aus dem Internet nicht erreichbar, Let's Encrypt könnte nichts prüfen.
       # Traefik antwortet hier mit seinem selbst erzeugten Zertifikat.

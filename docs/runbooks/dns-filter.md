@@ -1,0 +1,142 @@
+# DNS-Filter
+
+Der Server filtert für die eigenen Geräte Werbung und Tracking aus der Namensauflösung, auch
+unterwegs. Begründung und Aufbau: [ADR 0012](../adr/0012-dns-filter-ueber-doh.md).
+
+**Stand 15.12.2026:** Der Filter läuft auf dem Server. Vom Internet aus geprüft: Abfragen mit
+Kennung werden beantwortet, Werbe- und Tracking-Adressen gesperrt, alles ohne gültige Kennung
+und die Oberfläche liefern 404, die Begrenzung greift. Am selben Tag auf einem iPhone erprobt:
+Das Profil lässt sich installieren, die Abfragen kommen über die quantensichere Verbindung an,
+und eine Werbe-Adresse wird gesperrt. Noch offen: Auf einem Mac ist das Profil nicht erprobt,
+und in der Test-VM ist die Rolle nicht gelaufen.
+
+## Gerät anlegen
+
+Auf dem Mac, im Repository:
+
+```bash
+scripts/adguard.sh anlegen iphone-vincent
+```
+
+```bash
+cd ansible && ansible-playbook -i inventory/production.yml site.yml --tags adguard
+```
+
+Der erste Befehl erzeugt die Kennung des Geräts, trägt sie verschlüsselt in
+`ansible/secrets.sops.yaml` ein und schreibt das Profil nach `profile/<name>.mobileconfig`. Der
+zweite macht die Kennung auf dem Server bekannt. Das Einspielen startet den Filter neu, die
+Namensauflösung der anderen Geräte stockt dabei für einige Sekunden.
+
+Das Profil enthält die Kennung. Der Ordner `profile/` ist deshalb von git ausgenommen, und die
+Datei gehört nicht in eine Cloud oder eine Nachricht. Sie lässt sich jederzeit neu schreiben mit
+`scripts/adguard.sh profil <name>`.
+
+## Profil auf das Gerät bringen
+
+**iPhone und iPad:**
+
+1. Die Datei per AirDrop vom Mac an das Gerät schicken.
+2. Auf dem Gerät: Einstellungen, oben „Profil geladen“, dann „Installieren“ und den Code des
+   Geräts eingeben. Die Warnung „nicht signiert“ ist richtig: Das Profil ist selbst erzeugt.
+
+**Mac:**
+
+1. Doppelklick auf die Datei.
+2. Systemeinstellungen, „Geräteverwaltung“ (über die Suche zu finden), das Profil auswählen und
+   installieren.
+
+Ab da gilt der Filter in jedem Netz, auch im Mobilfunk.
+
+## Prüfen, ob der Filter wirkt
+
+- Eine gewöhnliche Seite lädt.
+- `https://doubleclick.net` lädt nicht.
+- In der Oberfläche erscheint das Gerät unter seinem Namen im Abfrageprotokoll.
+
+## Das Abfrageprotokoll lesen
+
+Ein Gerät fragt weit mehr ab, als man erwartet. Das ist normal:
+
+- Zu jedem Namen kommen bis zu drei Abfragen: nach der IPv4-Adresse (`A`), nach der
+  IPv6-Adresse (`AAAA`) und danach, welche Protokolle der Server spricht (`HTTPS`).
+- Das Profil gilt für das ganze Gerät. Im Protokoll stehen deshalb auch App Store, Updates,
+  Siri-Vorschläge und jede App, die im Hintergrund etwas nachlädt.
+- Eine einzelne Webseite lädt von einem Dutzend fremder Adressen und mehr.
+
+Ob eine Abfrage gesperrt wurde, sagt allein die Spalte „Status“.
+
+## Filter am Gerät abschalten
+
+Nötig, wenn der Server ausfällt: Dann löst das Gerät keine Namen mehr auf.
+
+- **iPhone und iPad:** Einstellungen, Allgemein, „VPN, DNS und Geräteverwaltung“, DNS, dort
+  „Automatisch“ wählen. Das Profil bleibt installiert und lässt sich an derselben Stelle wieder
+  einschalten.
+- **Mac:** Systemeinstellungen, Netzwerk, Filter (oder „VPN und Filter“), den DNS-Eintrag
+  abschalten.
+
+Die Namen der Menüpunkte weichen je nach Version leicht ab.
+
+## Gerät entfernen oder sperren
+
+Bei Verlust oder Verkauf:
+
+```bash
+scripts/adguard.sh entfernen iphone-vincent
+```
+
+Danach einspielen wie oben. Gesperrt ist die Kennung erst nach dem Einspielen. Bekommt das
+Gerät später wieder Zugang, legt `anlegen` eine neue Kennung an.
+
+## Oberfläche öffnen
+
+```bash
+ssh -L 3000:127.0.0.1:3000 vps
+```
+
+Dann `http://localhost:3000` im Browser, Benutzer `admin`. Das Kennwort legt dieser Befehl in
+die Zwischenablage:
+
+```bash
+scripts/adguard.sh kennwort-kopieren
+```
+
+Die Oberfläche ist zum Nachsehen da: Abfrageprotokoll, Statistik, Stand der Filterlisten.
+Einstellungen gehören ins Repository, siehe unten.
+
+## Eine Seite funktioniert nicht
+
+Der Filter sperrt gelegentlich zu viel, etwa den Anmeldedienst einer App.
+
+1. In der Oberfläche im Abfrageprotokoll nach dem Gerät und der Uhrzeit suchen. Gesperrte
+   Adressen sind markiert.
+2. Die Adresse als Ausnahme eintragen, in `ansible/inventory/group_vars/all/main.yml`:
+
+   ```yaml
+   adguard_user_rules:
+     - "@@||beispiel.de^"
+   ```
+
+3. Einspielen wie oben.
+
+Zum Ausprobieren lässt sich eine Adresse auch in der Oberfläche freigeben. Dauerhaft wird die
+Ausnahme erst im Repository.
+
+## Einstellungen ändern
+
+Alle Einstellungen stehen in `ansible/inventory/group_vars/all/main.yml` unter „AdGuard Home“:
+Filterlisten, Begrenzung, Aufbewahrung des Protokolls, an wen weitergefragt wird. Nach einer
+Änderung einspielen.
+
+## Kennwort der Oberfläche erneuern
+
+```bash
+scripts/adguard.sh kennwort
+```
+
+Danach einspielen. Das Kennwort liegt verschlüsselt in `ansible/secrets.sops.yaml`.
+
+## Nach einem Neuaufbau des Servers
+
+`site.yml` bringt den Filter mit allen Geräten zurück. Die Profile auf den Geräten bleiben
+gültig, weil die Kennungen im Repository liegen.

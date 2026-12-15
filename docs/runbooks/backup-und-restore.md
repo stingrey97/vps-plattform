@@ -45,7 +45,7 @@ Das Backup meldet Beginn und Ergebnis an einen Wächter außerhalb des Servers
 
 Die Adresse, an die gemeldet wird, steht verschlüsselt in `ansible/secrets.sops.yaml`
 (`backup_ping_url`); eintragen mit
-[scripts/backup-waechter-eintragen.sh](../../scripts/backup-waechter-eintragen.sh). Ist der
+[scripts/waechter-eintragen.sh](../../scripts/waechter-eintragen.sh) (Aufruf mit `backup`). Ist der
 Wächter nicht erreichbar, läuft das Backup trotzdem durch.
 
 Nach einem Alarm zuerst ins Protokoll sehen:
@@ -56,13 +56,21 @@ ssh vps sudo journalctl -u stack-backup.service -n 50
 
 ## Datenbank des Bots zurückspielen
 
+**Geprobt am 15.12.2026:** Der Dump des Backups vom selben Tag kam aus dem echten Bucket und
+wurde in der Test-VM in eine vollständig leere Datenbank eingespielt, mit genau den Befehlen
+unten und dem Test-Inventar. Alle drei Tabellen stimmten mit den Prüfsummen aus dem Backup
+überein, 365 Tapes, die Anmeldung als Benutzer des Bots funktionierte.
+
 Alle Befehle auf dem Mac, im Ordner `ansible/`.
 
 1. Den Dump aus dem letzten Backup auf dem Server auspacken und auf den Mac holen:
 
    ```bash
-   ssh vps 'T=$(sudo mktemp -d /root/restore.XXXXXX) && sudo stack-restic restore latest --target "$T" --include /opt/stacks/telegram-bot/backup >&2 && sudo tar -C "$T/opt/stacks/telegram-bot/backup" -cf - .' | (mkdir -p ../backups/restore && tar -xf - -C ../backups/restore)
+   ssh vps 'T=$(sudo mktemp -d /root/restore.XXXXXX) && sudo stack-restic restore latest --target "$T" --include /opt/stacks/telegram-bot/backup >&2 && sudo tar -C "$T/opt/stacks/telegram-bot/backup" -cf - .; sudo find "$T" -delete' | (mkdir -p ../backups/restore && tar -xf - -C ../backups/restore)
    ```
+
+   Die ausgepackte Kopie auf dem Server entfernt der Befehl am Ende wieder. Der Ordner
+   `backups/` auf dem Mac bleibt außerhalb von git.
 
 2. Einspielen. Das Playbook hält den Bot an, lädt den Dump, vergleicht die Prüfsummen jeder
    Tabelle mit denen aus dem Backup und startet den Bot wieder:
@@ -122,5 +130,3 @@ Sicherheitsanmeldeinformationen; den alten dort löschen, den neuen mit dem Skri
 ## Offen
 
 - Das Ausgabenlimit bei AWS ist noch nicht gesetzt; es setzt den bezahlten Tarif voraus.
-- Ein Restore aus dem echten Bucket in eine leere Datenbank ist nicht geprobt, nur der Weg
-  dorthin in der Test-VM und das Lesen des Dumps aus dem Bucket.

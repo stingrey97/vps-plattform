@@ -4,8 +4,8 @@ Vom leeren Server zum laufenden Betrieb. Gebraucht wird die Anleitung, wenn der 
 ist, wenn der Anbieter wechselt oder wenn ein Zustand nicht mehr vertrauenswürdig ist.
 
 **Stand 14.12.2026:** Der Weg ist einmal echt gelaufen, am 13.12.2026, damals mit der Datenbank
-aus der Sicherung des alten Servers. Das Zurückholen aus dem S3-Bucket ist nur in der Test-VM
-geprobt, siehe [Backup und Restore](backup-und-restore.md).
+aus der Sicherung des alten Servers. Das Zurückholen aus dem S3-Bucket in eine leere Datenbank
+ist am 15.12.2026 in der Test-VM geprobt, siehe [Backup und Restore](backup-und-restore.md).
 
 ## Was nicht im Repository steht
 

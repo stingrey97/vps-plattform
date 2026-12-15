@@ -16,3 +16,5 @@ sie sich ändert, kommt eine neue Notiz dazu, und die alte bekommt den Status �
 | [0008](0008-backup-mit-restic-nach-s3.md) | Backups mit restic nach AWS S3 | angenommen |
 | [0009](0009-namensschema-und-dns.md) | Namensschema der Dienste und Wildcard im DNS | angenommen |
 | [0010](0010-nur-quantensichere-tls-verbindungen.md) | Nur TLS 1.3 mit quantensicherer Schlüsselaushandlung | angenommen |
+| [0011](0011-zustandspruefung-von-innen.md) | Der Server prüft sich selbst und meldet nach außen | angenommen |
+| [0012](0012-dns-filter-ueber-doh.md) | DNS-Filter für die eigenen Geräte, erreichbar nur als DNS over HTTPS | angenommen |

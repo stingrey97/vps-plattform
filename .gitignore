@@ -26,3 +26,6 @@ ansible/.facts/
 
 # Wegwerf-Schlüssel für den Deployweg in der Test-VM
 /ansible/test/.deploy-key*
+
+# DNS-Profile für die Geräte: enthalten die Kennung des Geräts, also sein Geheimnis
+/profile/

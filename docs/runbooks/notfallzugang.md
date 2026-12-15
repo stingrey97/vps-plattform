@@ -86,7 +86,7 @@ Erst ersetzen, dann nach der Ursache suchen. Was wo erneuert wird:
 | Schlüssel einer Pipeline | neuen erzeugen, in `deploy_ssh_public_keys` tauschen, bei GitHub als `DEPLOY_SSH_KEY` hinterlegen | `site.yml --tags deploy` |
 | Token des Telegram-Bots | bei Telegram im BotFather widerrufen und neu ausstellen | in `secrets.sops.yaml` eintragen, `site.yml --tags telegram_bot` |
 | Zugriffsschlüssel für den Bucket | bei AWS löschen und neu ausstellen, siehe [Backup und Restore](backup-und-restore.md#einrichtung-des-ziels-bei-aws) | `site.yml --tags backup` |
-| Adresse des Wächters | bei healthchecks.io den Check neu anlegen | [backup-waechter-eintragen.sh](../../scripts/backup-waechter-eintragen.sh), `site.yml --tags backup` |
+| Adressen der beiden Checks beim Wächter | bei healthchecks.io den Check neu anlegen | [waechter-eintragen.sh](../../scripts/waechter-eintragen.sh) mit `backup` oder `zustand`, dann `site.yml --tags backup,zustand` |
 | Root-Passwort | an der Konsole oder per `ssh -t vps sudo passwd root` | in den Passwort-Manager |
 | age-Schlüssel | neuen erzeugen, `.sops.yaml` anpassen, `sops updatekeys` | **alle** Secrets oben ebenfalls erneuern: Wer den alten Schlüssel hat, liest sie aus dem Verlauf des Repositorys |
 

@@ -1,6 +1,6 @@
 # Fahrplan: Neuaufbau des VPS
 
-Stand: 14.12.2026 · Status: Phasen 0 bis 5 abgeschlossen, Phase 6 serverseitig fertig, Phase 7 (Betrieb) bis auf den Verfügbarkeits-Check fertig, Phase 8 abgeschlossen, das Repository ist öffentlich
+Stand: 15.12.2026 · Status: Phasen 0 bis 5 abgeschlossen, Phase 6 serverseitig fertig, Phase 7 (Betrieb) fertig bis auf die Prüfung der Erreichbarkeit von außen, Phase 8 abgeschlossen, das Repository ist öffentlich
 
 ## Ziel
 
@@ -226,7 +226,10 @@ Ziel: Ein schlanker, sicherer Einstiegspunkt, an den sich Anwendungen per Label 
 Hostname 404 liefert und der Portscan nach dem Abschalten unverändert ist.
 
 **Stand 13.12.2026:** Erfüllt. Der Minimal-Dienst `whoami` antwortet unter
-`https://test.terzenbach.com` mit einem gültigen Zertifikat von Let's Encrypt, über IPv4 und IPv6.
+`https://test.terzenbach.com` mit einem gültigen Zertifikat von Let's Encrypt, über IPv4.
+(Nachtrag 15.12.2026: Hier stand „über IPv4 und IPv6“. Die Prüfung über IPv6 lief in Wahrheit
+über IPv4, weil der prüfende Rechner kein IPv6 nach außen hat. Über IPv6 ist bisher nur vom
+Server an seine eigene Adresse geprüft.)
 Der Ablauf lief zuerst gegen das Testsystem, danach produktiv (`traefik_acme_ca: production`).
 HTTP leitet um, die Sicherheits-Header sind gesetzt, TLS 1.1 wird abgelehnt, ein unbekannter
 Hostname liefert 404, offen sind nur 22, 80 und 443. Ausgerollt wurde der Dienst mit dem
@@ -287,7 +290,16 @@ wenn das Repository bei GitHub liegt und Renovate dort zugelassen ist (Phase 8);
 ist die Konfiguration nicht gelaufen.
 Ebenfalls seit dem 14.12.2026 läuft Traefik 3.8.2 und nimmt nur noch TLS 1.3 mit quantensicherer
 Schlüsselaushandlung an ([ADR 0010](adr/0010-nur-quantensichere-tls-verbindungen.md)).
-Offen: Ausgabenlimit bei AWS (braucht den bezahlten Tarif), Verfügbarkeits-Check im Minutentakt,
+Am 15.12.2026 ist der Restore aus dem echten Bucket geprobt: Dump in eine leere Datenbank der
+Test-VM eingespielt, Prüfsummen stimmen. Renovate läuft seit demselben Tag bei GitHub; sein
+erster Vorschlag (neu gebautes Image von MySQL 8.0.46) ist eingespielt.
+Seit dem 15.12.2026 prüft der Server sich außerdem alle fünf Minuten selbst und meldet an einen
+zweiten Check beim Wächter ([ADR 0011](adr/0011-zustandspruefung-von-innen.md)).
+Ebenfalls seit dem 15.12.2026 läuft ein DNS-Filter für die eigenen Geräte (AdGuard Home, Stack
+`dns`), erreichbar nur als DNS over HTTPS und nur mit der Kennung eines Geräts
+([ADR 0012](adr/0012-dns-filter-ueber-doh.md)). Er ist direkt auf dem Server entstanden und vom
+Internet aus geprüft und auf einem iPhone erprobt.
+Offen: Ausgabenlimit bei AWS (braucht den bezahlten Tarif), Prüfung der Erreichbarkeit von außen,
 MySQL 8.0 ist auf dem Stand 8.0.46 gepinnt (prüfen, wie lange die Reihe noch gepflegt wird).
 
 ### Phase 8: Dokumentation abschließen
@@ -306,7 +318,7 @@ Ziel: Ein Fremder versteht in zehn Minuten, was hier läuft und warum.
 ([Übersicht](runbooks/README.md)). Was für einen Neuaufbau außerhalb des Repositorys liegen
 muss, zählt [Server neu aufbauen](runbooks/server-neu-aufbauen.md) auf. Der Verlauf ist mit
 gitleaks geprüft, ohne Fund. Seit dem 14.12.2026 ist das Repository öffentlich:
-<https://github.com/stingrey97/vps-plattform>. Renovate ist dort noch nicht zugelassen.
+<https://github.com/stingrey97/vps-plattform>. Renovate ist dort seit dem 15.12.2026 zugelassen.
 
 ## Was schiefgehen kann
 

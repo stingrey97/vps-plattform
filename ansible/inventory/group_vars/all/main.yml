@@ -75,6 +75,52 @@ backup_keep_monthly: 6
 # Werte aus secrets.sops.yaml haben Vorrang vor dem Inventar.
 backup_melde_adresse: "{{ backup_ping_url | default('') }}"
 
+# --- AdGuard Home -------------------------------------------------------------
+# DNS mit Filter gegen Werbung und Tracking für die eigenen Geräte, als DNS over HTTPS.
+# Die Geräte mit ihren Kennungen und das Kennwort der Oberfläche stehen in secrets.sops.yaml
+# (adguard_geraete, adguard_admin_password_hash); anlegen mit scripts/adguard-geraet.sh.
+adguard_enabled: true
+adguard_image: adguard/adguardhome:v1.0.2@sha256:bf07bd1fcdc47c4b5878897442d77ff8ed103de9cbe65c6b1d868829bf86d152
+adguard_host: dns.terzenbach.com
+# Benutzer, unter dem der Container läuft. Auf dem Server gibt es ihn nicht.
+adguard_uid: 2100
+adguard_admin_user: admin
+# Oberfläche über einen SSH-Tunnel: ssh -L 3000:127.0.0.1:3000 vps
+adguard_admin_port: 3000
+# Abfragen je Sekunde und Absender-Adresse, die Traefik durchlässt
+adguard_rate_average: 50
+adguard_rate_burst: 200
+# Die Docker-Netze. Nur von dort glaubt AdGuard Home die weitergereichte Adresse des Geräts.
+adguard_trusted_proxies: [172.16.0.0/12]
+# Wohin AdGuard Home selbst fragt: Quad9, verschlüsselt. Cloudflare nur, wenn Quad9 ausfällt.
+adguard_upstream_dns: ["https://dns.quad9.net/dns-query"]
+adguard_fallback_dns: ["https://cloudflare-dns.com/dns-query"]
+adguard_bootstrap_dns: [9.9.9.9, 149.112.112.112, 1.1.1.1]
+adguard_filters:
+  - name: AdGuard DNS filter
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt
+  - name: HaGeZi Pro
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_48.txt
+# Eigene Regeln, etwa eine Ausnahme: "@@||beispiel.de^"
+adguard_user_rules: []
+adguard_querylog_interval: 1d
+adguard_statistics_interval: 7d
+
+# --- Zustandsprüfung ----------------------------------------------------------
+# Alle paar Minuten prüft der Server sich selbst und schickt ein Lebenszeichen an den Wächter
+# (healthchecks.io). Dort ist dasselbe Intervall eingestellt, mit ebenso langer Karenz.
+zustand_enabled: true
+zustand_interval_min: 5
+# Container, die immer laufen müssen. Ein fehlender Container fällt nur auf, wenn er hier steht.
+zustand_erwartete_container: "{{ ['edge-traefik-1', 'edge-socket-proxy-1', 'telegram-bot-mysql-1'] + (['telegram-bot-bot-1'] if telegram_bot_enabled | bool else []) + (['dns-adguard-1'] if adguard_enabled | bool else []) }}"
+zustand_platte_max_prozent: 90
+# Traefik verlängert Zertifikate 30 Tage vor Ablauf. Wird es knapper, ist etwas faul.
+zustand_zertifikat_min_tage: 14
+zustand_zertifikate_datei: "{{ ('/var/lib/docker/volumes/edge_letsencrypt/_data/acme-' ~ traefik_acme_ca ~ '.json') if traefik_acme_enabled | bool else '' }}"
+# Der echte Wert steht als zustand_ping_url in secrets.sops.yaml; leer heißt: keine Meldung.
+# Zum Umweg über die zweite Variable siehe backup_melde_adresse.
+zustand_melde_adresse: "{{ zustand_ping_url | default('') }}"
+
 # --- Telegram-Bot -------------------------------------------------------------
 # Beide Images sind per Digest auf den Stand des alten Servers vom 08.12.2026 festgelegt.
 telegram_bot_image: stingrey97/telegram-tape-bot@sha256:f9941767934ca17f379fe78f0632a702d6bc751ead8b8a06aeebbdc25876b3ea

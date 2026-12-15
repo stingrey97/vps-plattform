@@ -27,6 +27,12 @@
       tags: traefik
     - role: deploy
       tags: deploy
+    - role: adguard
+      tags: adguard
+      when: adguard_enabled | bool
     - role: backup
       tags: backup
       when: backup_enabled | bool
+    - role: zustand
+      tags: zustand
+      when: zustand_enabled | bool

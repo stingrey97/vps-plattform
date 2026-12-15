@@ -1,0 +1,92 @@
+# Zustandsprüfung des Servers mit Meldung an einen Wächter außerhalb, siehe docs/adr/0011.
+#
+# Alle paar Minuten prüft ein Skript, ob Container, Traefik, Platte, Zertifikate und Dienste in
+# Ordnung sind, und schickt ein Lebenszeichen. Bleibt es aus oder meldet das Skript einen
+# Mangel, benachrichtigt der Wächter.
+
+- name: curl, openssl und python3 sind installiert
+  ansible.builtin.apt:
+    name:
+      - curl
+      - openssl
+      - python3
+    state: present
+    install_recommends: false
+
+- name: Verzeichnis für die Adresse des Wächters ist nur für root zugänglich
+  ansible.builtin.file:
+    path: /etc/stack-zustand
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# Wer die Adresse kennt, kann dem Wächter einen gesunden Server vortäuschen.
+- name: Adresse des Wächters liegt vor, nur für root lesbar
+  ansible.builtin.copy:
+    dest: /etc/stack-zustand/melde-adresse
+    content: "{{ zustand_melde_adresse }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: zustand_melde_adresse | length > 0
+
+- name: Ohne Wächter gibt es keine Adresse
+  ansible.builtin.file:
+    path: /etc/stack-zustand/melde-adresse
+    state: absent
+  when: zustand_melde_adresse | length == 0
+
+- name: Prüfskript ist installiert
+  ansible.builtin.template:
+    src: stack-zustand.sh.j2
+    dest: /usr/local/sbin/stack-zustand
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Dienst für die Zustandsprüfung ist eingerichtet
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/stack-zustand.service
+    content: |
+      # Verwaltet von Ansible (Rolle zustand). Nicht von Hand ändern.
+      [Unit]
+      Description=Zustandsprüfung des Servers
+      Wants=network-online.target
+      After=network-online.target docker.service
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/stack-zustand
+      # Das Skript wartet bei einem Mangel und prüft erneut, bevor es ihn meldet.
+      TimeoutStartSec=4min
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Zeitplan für die Zustandsprüfung ist eingerichtet
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/stack-zustand.timer
+    content: |
+      # Verwaltet von Ansible (Rolle zustand). Nicht von Hand ändern.
+      [Unit]
+      Description=Regelmäßige Zustandsprüfung des Servers
+
+      [Timer]
+      OnCalendar=*:0/{{ zustand_interval_min }}
+      AccuracySec=10s
+      RandomizedDelaySec=20s
+
+      [Install]
+      WantedBy=timers.target
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Zeitplan läuft und startet beim Booten
+  ansible.builtin.systemd_service:
+    name: stack-zustand.timer
+    enabled: true
+    state: started
+    daemon_reload: true

@@ -1,0 +1,85 @@
+# AdGuard Home: DNS mit Filter gegen Werbung und Tracking für die eigenen Geräte, erreichbar
+# als DNS over HTTPS über Traefik. Siehe docs/adr/0012.
+#
+# Die Konfiguration kommt vollständig aus diesem Repository. AdGuard Home schreibt seine
+# Konfigurationsdatei im Betrieb selbst um; Ansible vergleicht deshalb nicht diese Datei,
+# sondern eine Vorgabe daneben. Ändert sich die Vorgabe, ersetzt sie die laufende Konfiguration.
+
+- name: Verzeichnis des Stacks existiert
+  ansible.builtin.file:
+    path: "{{ stacks_dir }}/dns"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Verzeichnisse für Konfiguration und Daten gehören dem Benutzer des Containers
+  ansible.builtin.file:
+    path: "{{ stacks_dir }}/dns/{{ item }}"
+    state: directory
+    owner: "{{ adguard_uid }}"
+    group: "{{ adguard_uid }}"
+    mode: "0700"
+  loop:
+    - conf
+    - work
+
+# Abfrageprotokoll und Statistik zeigen, welche Adressen die Geräte aufrufen.
+- name: Abfrageprotokoll und Statistik bleiben aus dem Backup heraus
+  ansible.builtin.copy:
+    dest: "{{ stacks_dir }}/dns/work/.nobackup"
+    content: ""
+    owner: "{{ adguard_uid }}"
+    group: "{{ adguard_uid }}"
+    mode: "0600"
+
+- name: Vorgabe der Konfiguration ist geschrieben, nur für root lesbar
+  ansible.builtin.template:
+    src: AdGuardHome.yaml.j2
+    dest: "{{ stacks_dir }}/dns/vorgabe.yaml"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  register: adguard_vorgabe
+
+- name: Compose-Datei ist geschrieben
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ stacks_dir }}/dns/compose.yaml"
+    owner: root
+    group: root
+    mode: "0640"
+    validate: docker compose -f %s config --quiet --no-interpolate
+  no_log: true
+
+- name: Vorhandene Konfiguration prüfen
+  ansible.builtin.stat:
+    path: "{{ stacks_dir }}/dns/conf/AdGuardHome.yaml"
+  register: adguard_konfig
+
+- name: Vorgabe wird zur laufenden Konfiguration
+  when: adguard_vorgabe is changed or not adguard_konfig.stat.exists
+  block:
+    - name: AdGuard Home anhalten, damit es die Konfiguration nicht überschreibt
+      ansible.builtin.command:
+        cmd: docker compose stop
+        chdir: "{{ stacks_dir }}/dns"
+      changed_when: true
+
+    - name: Vorgabe übernehmen
+      ansible.builtin.copy:
+        src: "{{ stacks_dir }}/dns/vorgabe.yaml"
+        dest: "{{ stacks_dir }}/dns/conf/AdGuardHome.yaml"
+        remote_src: true
+        owner: "{{ adguard_uid }}"
+        group: "{{ adguard_uid }}"
+        mode: "0600"
+      no_log: true
+
+- name: Stack läuft
+  ansible.builtin.command:
+    cmd: docker compose up --detach --wait
+    chdir: "{{ stacks_dir }}/dns"
+  register: adguard_up
+  changed_when: adguard_up.stderr is search('Created|Started|Recreated|Pulled')

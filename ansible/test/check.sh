@@ -146,6 +146,17 @@ check "Scheitert ein Dump, meldet das Backup einen Fehler"      '! remote "stack
 remote 'rm /opt/stacks/kaputt/backup-vorher && rmdir /opt/stacks/kaputt'
 check "Das Backup meldet Beginn und Erfolg an den Wächter"      '[[ "$(remote "head -n 2 /run/ping-probe.log" | tr "\n" " ")" == "/probe/start /probe/0 " ]]'
 check "Ein gescheitertes Backup meldet den Fehler"              '[[ "$(remote "tail -n 2 /run/ping-probe.log" | tr "\n" " ")" == "/probe/start /probe/1 " ]]'
+
+echo "Zustandsprüfung"
+check "Zeitplan für die Zustandsprüfung läuft"                  'remote "systemctl is-active stack-zustand.timer" | grep -qx active'
+check "Die Test-VM meldet den Zustand nicht an den echten Wächter" 'remote "grep -qx http://127.0.0.1:8099/zustand /etc/stack-zustand/melde-adresse"'
+remote 'truncate -s 0 /run/ping-probe.log'
+check "Ist alles in Ordnung, geht ein Lebenszeichen an den Wächter" 'remote "stack-zustand" && [[ "$(remote "tail -n 1 /run/ping-probe.log")" == /zustand ]]'
+# Ein Container, der nicht läuft: Die Prüfung muss das als Fehler melden.
+remote 'docker create --name zustand-probe "$(docker inspect edge-traefik-1 --format "{{.Config.Image}}")" >/dev/null'
+check "Ein Container, der nicht läuft, wird als Fehler gemeldet" '! remote "STACK_ZUSTAND_PAUSE=1 stack-zustand" && [[ "$(remote "tail -n 1 /run/ping-probe.log")" == /zustand/fail ]]'
+remote 'docker rm zustand-probe >/dev/null'
+check "Danach ist wieder alles in Ordnung"                      'remote "stack-zustand"'
 remote 'systemctl stop ping-probe'
 
 echo
