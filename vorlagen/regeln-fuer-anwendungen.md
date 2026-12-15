@@ -25,6 +25,9 @@ neue Umgebungsvariable, ein neues Secret, ein Volume oder einen weiteren Dienst,
 
 - **Gebaut wird in GitHub Actions, nie auf dem Server.** Vorlage:
   [deploy.yml](deploy.yml), abzulegen als `.github/workflows/deploy.yml`.
+- **Das `Dockerfile` baut alles selbst.** Der Workflow ruft nur `docker build` auf, einen
+  Schritt davor (Maven, npm) gibt es nicht. Übersetzt wird in einer ersten Stufe des
+  `Dockerfile`, das fertige Image enthält nur die Laufzeit.
 - **Das Image liegt bei GHCR** (`ghcr.io/<konto>/<repository>`), für `linux/amd64`. Das Paket
   ist öffentlich: Der Server holt Images ohne Anmeldung.
 - **Ausgerollt wird über die Prüfsumme** (Digest) des Images, nicht über einen Namen wie
@@ -50,7 +53,8 @@ neue Umgebungsvariable, ein neues Secret, ein Volume oder einen weiteren Dienst,
 - **Sauberes Beenden.** Auf `SIGTERM` beendet sich die Anwendung innerhalb weniger Sekunden.
 - **Kein root.** Der Prozess läuft unter einem eigenen Benutzer (`USER` im `Dockerfile`).
 - **Schreibgeschütztes Dateisystem.** Geschrieben wird nur nach `/tmp` und in Verzeichnisse,
-  die der Stack ausdrücklich einbindet.
+  die der Stack ausdrücklich einbindet. `/tmp` liegt im Arbeitsspeicher und ist nach jedem
+  Neustart leer.
 - **Konfiguration von außen.** Alles Veränderliche kommt über Umgebungsvariablen, nichts ist im
   Image fest eingebaut.
 - **Secrets als Dateien.** Geheime Werte liegen unter `/run/secrets/<name>`. Die Anwendung liest
@@ -110,6 +114,7 @@ Für `stingrey97/telegram-tape-bot` gilt zusätzlich:
   im Stack sie aus den Dateien.
 - Datenbank: MySQL 8.0.46, Datenbank `tape_bot_db`, Benutzer `tape_bot_user`, Tabellen `tapes`,
   `user_states`, `users`.
+- Die JDBC-Adresse gibt die Plattform ohne Parameter vor. Der Bot hängt nichts an.
 - Der Bot holt Nachrichten per Long Polling ab und hat keinen Eingang von außen.
 
 **Was sich mit der Überarbeitung ändern soll:**
@@ -127,6 +132,31 @@ Für `stingrey97/telegram-tape-bot` gilt zusätzlich:
   Backup. Der Bot muss mit 8.4 laufen (Treiber, Authentifizierung `caching_sha2_password`).
 - Das Schema wird ab jetzt über Migrationen gepflegt. Die erste Migration beschreibt den
   heutigen Stand, damit die vorhandene Datenbank übernommen wird, ohne Daten anzufassen.
+
+**Am Server geprüft (15.12.2026), für Migration und MySQL 8.4:**
+
+- `tape_bot_user` und `root` melden sich schon heute mit `caching_sha2_password` an. Für 8.4
+  muss am Benutzer nichts umgestellt werden.
+- Der Server bietet TLS an, der Treiber nutzt es von sich aus. Solange der Bot TLS nicht
+  abschaltet, braucht die Adresse kein `allowPublicKeyRetrieval=true`.
+- Tabellen, Schlüssel, Fremdschlüssel und der Trigger `before_user_delete` stimmen mit
+  `initDB.sql` im Repository des Bots überein. Der Benutzer `deleted` ist vorhanden.
+- `initDB.sql` hat einen Fehler: Die letzte Anweisung füllt die Spalte `wants_abonnement`. Die
+  Spalte heißt `subscription`. Die erste Migration muss den richtigen Namen verwenden und
+  kommt ohne `CREATE DATABASE` und `USE` aus.
+- `tape_bot_user` hat alle Rechte auf `tape_bot_db` und keine darüber hinaus. Die Tabelle von
+  Flyway kann er also anlegen.
+- Das Binärprotokoll von MySQL ist an, `log_bin_trust_function_creators` ist aus. Auf einer
+  leeren Datenbank lehnt MySQL den Trigger aus der ersten Migration deshalb voraussichtlich ab
+  (Fehler 1419). Die vorhandene Datenbank betrifft das nicht, dort läuft die erste Migration
+  nicht. Für leere Datenbanken, etwa lokal, startet MySQL mit
+  `--log-bin-trust-function-creators=1`. Die Plattform setzt das mit der Umstellung auf 8.4.
+
+**Noch zu entscheiden:**
+
+- Wie der erste Admin an seinen Aktivierungscode kommt, wenn der Code nicht mehr im Protokoll
+  steht. Vorschlag der Plattform: Der Bot erzeugt den Code nur, solange es keinen Admin gibt,
+  und legt ihn als Datei in `/tmp` ab. Gelesen wird er dann einmalig am Server.
 
 **Geplant auf der Plattform, noch nicht gebaut:**
 
