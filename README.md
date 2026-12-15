@@ -68,7 +68,7 @@ Die Anleitungen nennen jeweils, was echt gelaufen ist und was nur geprobt wurde.
   gegen GitHub gelaufen.
 - Die Erreichbarkeit von außen wird nicht geprüft, nur der Zustand von innen. Die Prüfung von
   außen kommt mit der ersten Webseite.
-- Der DNS-Filter ist auf einem iPhone erprobt. Die Rolle ist direkt auf dem Server entstanden
+- Der DNS-Filter ist auf einem iPhone und einem Mac erprobt. Die Rolle ist direkt auf dem Server entstanden
   und in der Test-VM nicht gelaufen; das Prüfskript kennt sie noch nicht.
 - Über IPv6 ist der Server von außen nicht geprüft, nur von sich selbst aus: Der prüfende
   Rechner hat kein IPv6.

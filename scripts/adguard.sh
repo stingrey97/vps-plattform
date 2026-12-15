@@ -35,6 +35,9 @@ pruefe_name() {
     || { echo "Der Name besteht aus Kleinbuchstaben, Ziffern und Bindestrichen, höchstens 30 Zeichen, etwa: iphone-vincent" >&2; exit 2; }
 }
 
+# PayloadScope "System": macOS installiert ein DNS-Profil nur für das ganze Gerät, nicht für
+# einen einzelnen Benutzer. Ohne die Angabe scheitert die Installation mit einer Meldung über
+# einen „VPN-Dienst“. iOS kennt nur das ganze Gerät und übergeht die Angabe.
 schreibe_profil() {
   local name="$1" id ziel
   id="$(geraete | jq -r --arg n "$name" '.[] | select(.name == $n) | .id')"
@@ -76,6 +79,8 @@ schreibe_profil() {
   <string>com.terzenbach.dns.$name</string>
   <key>PayloadRemovalDisallowed</key>
   <false/>
+  <key>PayloadScope</key>
+  <string>System</string>
   <key>PayloadType</key>
   <string>Configuration</string>
   <key>PayloadUUID</key>

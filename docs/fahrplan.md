@@ -298,7 +298,7 @@ zweiten Check beim Wächter ([ADR 0011](adr/0011-zustandspruefung-von-innen.md))
 Ebenfalls seit dem 15.12.2026 läuft ein DNS-Filter für die eigenen Geräte (AdGuard Home, Stack
 `dns`), erreichbar nur als DNS over HTTPS und nur mit der Kennung eines Geräts
 ([ADR 0012](adr/0012-dns-filter-ueber-doh.md)). Er ist direkt auf dem Server entstanden und vom
-Internet aus geprüft und auf einem iPhone erprobt.
+Internet aus geprüft und auf einem iPhone und einem Mac erprobt.
 Offen: Ausgabenlimit bei AWS (braucht den bezahlten Tarif), Prüfung der Erreichbarkeit von außen,
 MySQL 8.0 ist auf dem Stand 8.0.46 gepinnt (prüfen, wie lange die Reihe noch gepflegt wird).
 

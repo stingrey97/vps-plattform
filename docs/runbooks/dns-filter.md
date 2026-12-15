@@ -5,10 +5,10 @@ unterwegs. Begründung und Aufbau: [ADR 0012](../adr/0012-dns-filter-ueber-doh.m
 
 **Stand 15.12.2026:** Der Filter läuft auf dem Server. Vom Internet aus geprüft: Abfragen mit
 Kennung werden beantwortet, Werbe- und Tracking-Adressen gesperrt, alles ohne gültige Kennung
-und die Oberfläche liefern 404, die Begrenzung greift. Am selben Tag auf einem iPhone erprobt:
-Das Profil lässt sich installieren, die Abfragen kommen über die quantensichere Verbindung an,
-und eine Werbe-Adresse wird gesperrt. Noch offen: Auf einem Mac ist das Profil nicht erprobt,
-und in der Test-VM ist die Rolle nicht gelaufen.
+und die Oberfläche liefern 404, die Begrenzung greift. Am selben Tag auf einem iPhone und einem
+Mac (macOS 26.6) erprobt: Das Profil lässt sich installieren, die Abfragen kommen über die
+quantensichere Verbindung an, und eine Werbe-Adresse wird gesperrt. Noch offen: In der Test-VM
+ist die Rolle nicht gelaufen.
 
 ## Gerät anlegen
 
@@ -42,15 +42,20 @@ Datei gehört nicht in eine Cloud oder eine Nachricht. Sie lässt sich jederzeit
 **Mac:**
 
 1. Doppelklick auf die Datei.
-2. Systemeinstellungen, „Geräteverwaltung“ (über die Suche zu finden), das Profil auswählen und
-   installieren.
+2. Systemeinstellungen, „Geräteverwaltung“ (über die Suche zu finden), Doppelklick auf das
+   Profil, installieren und mit dem Kennwort des Macs bestätigen. Das Profil gilt für das ganze
+   Gerät, also für alle Benutzer.
 
 Ab da gilt der Filter in jedem Netz, auch im Mobilfunk.
 
 ## Prüfen, ob der Filter wirkt
 
 - Eine gewöhnliche Seite lädt.
-- `https://doubleclick.net` lädt nicht.
+- `https://doubleclick.net` lädt nicht. Safari meldet, die Adresse der Seite sei ungültig: Der
+  Filter beantwortet gesperrte Namen mit der Adresse `0.0.0.0`. Meldet Safari stattdessen eine
+  Inhaltssperre, war eine Erweiterung des Browsers schneller; „Ohne Inhaltsblocker erneut
+  öffnen“ zeigt dann den Filter.
+- Auf dem Mac im Terminal: `dscacheutil -q host -a name doubleclick.net` nennt `0.0.0.0`.
 - In der Oberfläche erscheint das Gerät unter seinem Namen im Abfrageprotokoll.
 
 ## Das Abfrageprotokoll lesen
