@@ -85,8 +85,15 @@ Ein Zeitplan auf dem Server sichert jede Nacht die Bot-Datenbank, `/opt/stacks` 
 - Das Konto wird vor dem ersten produktiven Backup auf den bezahlten Plan umgestellt. Das
   Gratis-Konto würde sonst nach sechs Monaten geschlossen, und das Backup-Ziel wäre weg.
 
-Noch zu prüfen in Phase 7: ob das Startguthaben nach der Umstellung erhalten bleibt und was eine
-Pause für S3-Buckets genau bedeutet. Die Dokumentation von AWS sagt zu Letzterem nichts.
+Geprüft am 15.12.2026: Das Startguthaben bleibt nach der Umstellung erhalten und wird mit
+künftigen Rechnungen verrechnet. Was eine Pause für S3-Buckets bedeutet, sagt die Dokumentation
+von AWS weiterhin nicht.
+
+**Verschoben (15.12.2026):** Die Umstellung auf den bezahlten Plan und damit das Ausgabenlimit
+kommen später. Das Backup läuft bis dahin im Gratis-Konto. **Frist:** Das Gratis-Konto endet
+sechs Monate nach dem Anlegen, also im Juni 2027, oder früher, wenn das Guthaben aufgebraucht
+ist. Danach schließt AWS das Konto und löscht die Daten nach weiteren 90 Tagen. Die Umstellung
+gehört deshalb in den Mai 2027. Das genaue Datum steht unter `settings.aws.com`, Billing.
 
 Dein Anteil: AWS-Konto anlegen, das Hauptkonto mit einem zweiten Faktor absichern und danach
 nicht mehr für die tägliche Arbeit benutzen.
@@ -299,7 +306,7 @@ Ebenfalls seit dem 15.12.2026 läuft ein DNS-Filter für die eigenen Geräte (Ad
 `dns`), erreichbar nur als DNS over HTTPS und nur mit der Kennung eines Geräts
 ([ADR 0012](adr/0012-dns-filter-ueber-doh.md)). Er ist direkt auf dem Server entstanden und vom
 Internet aus geprüft und auf einem iPhone und einem Mac erprobt.
-Offen: Ausgabenlimit bei AWS (braucht den bezahlten Tarif), Prüfung der Erreichbarkeit von außen,
+Offen: Ausgabenlimit bei AWS (braucht den bezahlten Tarif; verschoben auf Mai 2027, siehe E7), Prüfung der Erreichbarkeit von außen,
 MySQL 8.0 ist auf dem Stand 8.0.46 gepinnt (prüfen, wie lange die Reihe noch gepflegt wird).
 
 ### Phase 8: Dokumentation abschließen

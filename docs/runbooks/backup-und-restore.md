@@ -129,4 +129,8 @@ Sicherheitsanmeldeinformationen; den alten dort löschen, den neuen mit dem Skri
 
 ## Offen
 
-- Das Ausgabenlimit bei AWS ist noch nicht gesetzt; es setzt den bezahlten Tarif voraus.
+- Das Ausgabenlimit bei AWS ist noch nicht gesetzt; es setzt den bezahlten Tarif voraus. Die
+  Umstellung ist auf Mai 2027 verschoben. Sie muss vor Juni 2027 geschehen: Dann endet das
+  Gratis-Konto, und AWS löscht die Daten 90 Tage später. Wird die Frist verpasst, scheitert
+  das Backup, und der Wächter meldet es; laut AWS bringt die Umstellung innerhalb der 90 Tage
+  den Zugriff zurück. Danach ein Backup von Hand anstoßen und prüfen.
