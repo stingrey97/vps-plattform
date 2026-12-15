@@ -78,7 +78,7 @@ backup_melde_adresse: "{{ backup_ping_url | default('') }}"
 # --- Telegram-Bot -------------------------------------------------------------
 # Beide Images sind per Digest auf den Stand des alten Servers vom 08.12.2026 festgelegt.
 telegram_bot_image: stingrey97/telegram-tape-bot@sha256:f9941767934ca17f379fe78f0632a702d6bc751ead8b8a06aeebbdc25876b3ea
-telegram_bot_mysql_image: mysql:8.0.46@sha256:d0304ed9fdb64a3f6c7ad11a5fb4f13abfc10e6dfa3f288d652e7320c34df7f9
+telegram_bot_mysql_image: mysql:8.4.13@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
 telegram_bot_db_name: tape_bot_db
 telegram_bot_db_user: tape_bot_user
 telegram_bot_enabled: true
