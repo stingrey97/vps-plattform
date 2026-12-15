@@ -118,6 +118,7 @@ check "Deployment einer Version gelingt"                        '[[ "$(deploy "w
 check "Anwendung antwortet über HTTPS unter ihrem Hostnamen"    'antwortet'
 check "Antwort trägt die Sicherheits-Header"                    'remote "curl -skI -m 8 --resolve $APP:443:$VM_IP https://$APP/" | grep -qi "^strict-transport-security: max-age=31536000"'
 check "Deployment der nächsten Version gelingt"                 '[[ "$(deploy "whoami $WHOAMI_NEU")" == 0 ]] && remote "docker inspect whoami-app-1 --format {{.Config.Image}}" | grep -q "$WHOAMI_NEU"'
+check "Die Übersicht zeigt Name und Version statt des Digests"   'remote "docker ps --filter name=whoami-app-1 --format {{.Image}}" | grep -qxE "traefik/whoami:[A-Za-z0-9_.-]+"'
 check "Unbekanntes Image wird abgewiesen, die Anwendung läuft weiter" '[[ "$(deploy "whoami $GIBT_ES_NICHT")" == 69 ]] && antwortet && remote "docker inspect whoami-app-1 --format {{.Config.Image}}" | grep -q "$WHOAMI_NEU"'
 check "Rückweg: die vorherige Version lässt sich wieder ausrollen" '[[ "$(deploy "whoami $WHOAMI_ALT")" == 0 ]] && antwortet && remote "docker inspect whoami-app-1 --format {{.Config.Image}}" | grep -q "$WHOAMI_ALT"'
 # Eine Version, die nicht gesund wird: Die Compose-Datei bekommt in der VM vorübergehend

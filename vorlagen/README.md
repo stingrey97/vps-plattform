@@ -12,6 +12,10 @@ Begründung: [ADR 0006](../docs/adr/0006-deployment-per-ci-cd.md).
    Wird die neue Version nicht gesund, läuft danach wieder die vorherige, und der Workflow
    schlägt fehl.
 
+Was eine Anwendung dafür mitbringen muss, vom Healthcheck bis zum Umgang mit der Datenbank,
+steht in den [Regeln für Anwendungen](regeln-fuer-anwendungen.md). Die Datei ist so geschrieben,
+dass sie sich ins Repository der Anwendung mitgeben lässt.
+
 Die Pipeline bestimmt nur, **welche Version** läuft. Aus welchem Repository das Image kommt und
 wie der Stack aussieht, steht in diesem Repository und kommt über Ansible auf den Server.
 
@@ -64,3 +68,5 @@ Er steht im Protokoll des damaligen Laufs und in der Paketliste des Repositorys.
 - Private Images: Der Server braucht dann einen lesenden Zugang zur Registry. Öffentliche Images
   holt er ohne Anmeldung.
 - Die Actions sind auf Hauptversionen festgelegt, nicht auf Commits.
+- Der Versionsname aus Datum und Commit ist mit der Serverseite nur an einem fremden Image
+  geprüft (`traefik/whoami`), noch nicht an einem Image aus diesem Workflow.

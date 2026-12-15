@@ -10,6 +10,8 @@ ist zugleich der erste Test der Pipeline.
 ## Was die Anwendung mitbringen muss
 
 - Ein `Dockerfile`. Gebaut wird in der Pipeline, nie auf dem Server.
+- Alles Weitere steht in den
+  [Regeln für Anwendungen](../../vorlagen/regeln-fuer-anwendungen.md).
 - Sie antwortet im Container per HTTP auf einem festen Port. HTTPS, Zertifikat und
   Sicherheits-Header übernimmt Traefik.
 

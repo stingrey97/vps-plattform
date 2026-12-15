@@ -139,7 +139,9 @@ zustand_melde_adresse: "{{ zustand_ping_url | default('') }}"
 
 # --- Telegram-Bot -------------------------------------------------------------
 # Beide Images sind per Digest auf den Stand des alten Servers vom 08.12.2026 festgelegt.
-telegram_bot_image: stingrey97/telegram-tape-bot@sha256:f9941767934ca17f379fe78f0632a702d6bc751ead8b8a06aeebbdc25876b3ea
+# Der Bot hat in der Registry nur die Version "latest"; sie zeigt auf genau diesen Digest.
+# Die Version steht dabei, weil "docker ps" sonst statt des Namens nur den Digest anzeigt.
+telegram_bot_image: stingrey97/telegram-tape-bot:latest@sha256:f9941767934ca17f379fe78f0632a702d6bc751ead8b8a06aeebbdc25876b3ea
 telegram_bot_mysql_image: mysql:8.0.46@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
 telegram_bot_db_name: tape_bot_db
 telegram_bot_db_user: tape_bot_user

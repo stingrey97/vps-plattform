@@ -19,6 +19,9 @@ einen Zugang zum Server, und dieser Zugang liegt als Secret bei GitHub.
   lässt nur diese Form zu und prüft den Namen gegen eine Liste.
 - Aus welchem Repository das Image kommt, legt der Server je Stack fest. Die Pipeline kann also
   nur eine Version dieses einen Images wählen, kein fremdes Image einschleusen.
+- Zur Übersicht hängt das Skript den Versionsnamen an, den das Image in seinem Label
+  `org.opencontainers.image.version` trägt. `docker ps` zeigt dadurch Name und Version statt
+  des Digests. Gestartet wird weiter genau der übergebene Digest (ergänzt am 15.12.2026).
 - Wird die neue Version nicht gesund, startet das Skript wieder die vorherige und meldet einen
   Fehler.
 - Auf dem Server wird nie gebaut.

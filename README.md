@@ -34,7 +34,7 @@ Wie das Diagramm zu lesen ist, steht unter [docs/architektur](docs/architektur/R
 ## Wie geprüft wird
 
 Der Aufbau ist in einer lokalen VM entstanden, die dem Server nachgebaut ist. Ein Skript prüft
-sie von außen und innen gegen 72 Kriterien: von „root wird abgewiesen“ über „ein von Docker
+sie von außen und innen gegen 73 Kriterien: von „root wird abgewiesen“ über „ein von Docker
 veröffentlichter Port ist von außen nicht erreichbar“ bis „ein fehlgeschlagenes Backup wird
 gemeldet“. Siehe [ansible/README.md](ansible/README.md) und [check.sh](ansible/test/check.sh).
 

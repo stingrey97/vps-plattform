@@ -33,6 +33,12 @@ abbruch() {
   exit "$status"
 }
 
+# Entfernt ein Image vom Server. Angesprochen wird es über Repository und Digest: Eine Angabe
+# mit Versionsnamen findet "docker image rm" nicht.
+entferne() {
+  docker image rm "$repo@${1##*@}" > /dev/null 2>&1 || true
+}
+
 anfrage=${SSH_ORIGINAL_COMMAND:-}
 muster='^([a-z0-9][a-z0-9-]{0,39}) (sha256:[0-9a-f]{64})$'
 if [[ ! $anfrage =~ $muster ]]; then
@@ -46,7 +52,8 @@ digest=${BASH_REMATCH[2]}
 if [[ ! -f $FREIGABEN/$stack || ! -f $STACKS/$stack/compose.yaml ]]; then
   abbruch 65 "Der Stack '$stack' ist nicht für Deployments freigegeben."
 fi
-image="$(<"$FREIGABEN/$stack")@$digest"
+repo=$(<"$FREIGABEN/$stack")
+image="$repo@$digest"
 
 cd "$STACKS/$stack"
 exec 9>"/run/lock/stack-deploy-$stack.lock"
@@ -61,11 +68,22 @@ melde "$stack: hole $image"
 IMAGE=$image docker compose pull --quiet \
   || abbruch 69 "$stack: Das Image $image lässt sich nicht abrufen. Es läuft weiter die bisherige Version."
 
+# Ab hier trägt die Angabe zusätzlich einen Versionsnamen: <repository>:<version>@<digest>.
+# Er dient nur der Übersicht. "docker ps" zeigt damit Name und Version statt des Digests;
+# abgerufen und gestartet wird weiter genau der Digest. Der Name steht im Image selbst
+# (Label org.opencontainers.image.version). Fehlt er, steht dort der Anfang des Digests.
+version=$(docker image inspect \
+  --format '{% raw %}{{ index .Config.Labels "org.opencontainers.image.version" }}{% endraw %}' "$image" 2> /dev/null || true)
+if [[ ! $version =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+  version="sha-${digest:7:12}"
+fi
+image="$repo:$version@$digest"
+
 printf 'IMAGE=%s\n' "$image" > .env
 if docker compose up --detach --wait --wait-timeout "$WARTEZEIT" --remove-orphans; then
   # Das abgelöste Image wird nicht mehr gebraucht. Der Rückweg holt es bei Bedarf neu.
-  if [[ -n $vorher && $vorher != "IMAGE=$image" ]]; then
-    docker image rm "${vorher#IMAGE=}" > /dev/null 2>&1 || true
+  if [[ -n $vorher && $vorher != *"@$digest" ]]; then
+    entferne "$vorher"
   fi
   melde "$stack: läuft mit $image"
   exit 0
@@ -75,10 +93,10 @@ fi
 if [[ -n $vorher ]]; then
   printf '%s\n' "$vorher" > .env
   docker compose up --detach --wait --wait-timeout "$WARTEZEIT" --remove-orphans || true
-  docker image rm "$image" > /dev/null 2>&1 || true
+  entferne "$image"
   abbruch 70 "$stack: $image ist nicht gestartet. Es läuft wieder die vorherige Version."
 fi
 docker compose down || true
 rm -f .env
-docker image rm "$image" > /dev/null 2>&1 || true
+entferne "$image"
 abbruch 70 "$stack: $image ist nicht gestartet. Eine vorherige Version gab es nicht."

@@ -47,6 +47,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Lesbarer Versionsname aus Datum und Commit, etwa 2026.12.15-a1b2c3d. Ausgerollt wird
+      # trotzdem über den Digest; der Name dient der Übersicht.
+      - id: version
+        run: echo "name=$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
       - id: build
         uses: docker/build-push-action@v7
         with:
@@ -56,7 +61,11 @@ jobs:
           push: true
           tags: |
             ${{ env.IMAGE }}:latest
-            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:${{ steps.version.outputs.name }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.version.outputs.name }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
 
   deploy:
     needs: build
