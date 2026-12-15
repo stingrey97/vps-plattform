@@ -96,11 +96,27 @@ adguard_trusted_proxies: [172.16.0.0/12]
 adguard_upstream_dns: ["https://dns.quad9.net/dns-query"]
 adguard_fallback_dns: ["https://cloudflare-dns.com/dns-query"]
 adguard_bootstrap_dns: [9.9.9.9, 149.112.112.112, 1.1.1.1]
+# Sperrlisten. AdGuard Home hält jede Liste vollständig im Speicher, rund 130 Byte je Regel,
+# doppelte Regeln also doppelt. Die Auswahl ist deshalb gegen Überschneidung gemessen, siehe
+# docs/runbooks/dns-filter.md. Neue Listen unten anhängen: Die Reihenfolge bestimmt die Nummer,
+# unter der AdGuard Home eine Liste ablegt.
 adguard_filters:
   - name: AdGuard DNS filter
     url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt
   - name: HaGeZi Pro
     url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_48.txt
+  - name: HaGeZi Apple Tracker
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_67.txt
+  - name: Dandelion Sprout Anti Push Notifications
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_39.txt
+  # Schadsoftware und Phishing, die mittlere Ausgabe: rund 290.000 Regeln statt 850.000.
+  - name: HaGeZi Threat Intelligence Feeds (Medium)
+    url: https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/tif.medium.txt
+# Ausnahmelisten: Was hier steht, wird nie gesperrt.
+adguard_whitelist_filters:
+  # Weiterleitungen in Newslettern und Suchergebnissen, damit solche Links funktionieren
+  - name: HaGeZi Allowlist Referral
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_45.txt
 # Eigene Regeln, etwa eine Ausnahme: "@@||beispiel.de^"
 adguard_user_rules: []
 adguard_querylog_interval: 1d

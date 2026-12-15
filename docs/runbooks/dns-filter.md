@@ -127,6 +127,44 @@ Der Filter sperrt gelegentlich zu viel, etwa den Anmeldedienst einer App.
 Zum Ausprobieren lässt sich eine Adresse auch in der Oberfläche freigeben. Dauerhaft wird die
 Ausnahme erst im Repository.
 
+## Filterlisten
+
+Welche Listen der Filter benutzt, steht in `ansible/inventory/group_vars/all/main.yml`:
+`adguard_filters` sperrt, `adguard_whitelist_filters` gibt frei.
+
+| Liste | Regeln | Wofür |
+|---|---|---|
+| AdGuard DNS filter | 205.000 | Werbung und Tracking, Hauptliste |
+| HaGeZi Pro | 238.000 | Werbung und Tracking, Hauptliste |
+| HaGeZi Apple Tracker | 100 | Diagnose- und Messdienste von Apple |
+| Dandelion Sprout Anti Push Notifications | 500 | Adressen für aufdringliche Push-Benachrichtigungen |
+| HaGeZi Threat Intelligence Feeds, mittlere Ausgabe | 289.000 | Schadsoftware und Phishing |
+| HaGeZi Allowlist Referral (Ausnahmen) | 1.000 | gibt Weiterleitungen frei, damit Links in Newslettern und Suchergebnissen funktionieren |
+
+Die Auswahl ist am 15.12.2026 gemessen, gegen alle 48 nicht regionalen Listen aus dem
+Verzeichnis von AdGuard:
+
+- **AdGuard Home hält jede Liste vollständig im Speicher,** rund 130 Byte je Regel. Eine Regel,
+  die in zwei Listen steht, kostet doppelt. Eine weitere Liste lohnt deshalb nur, wenn sie viel
+  Neues bringt.
+- **Die beiden Hauptlisten ergänzen sich:** Rund 117.000 Regeln stehen nur in der einen, rund
+  149.000 nur in der anderen, und in Stichproben existieren 90 % dieser Adressen noch.
+- **Weitere große Listen** (OISD, 1Hosts, Steven Black, HaGeZi Pro++ und Ultimate) brächten je
+  27.000 bis 105.000 neue Regeln, aber auch mehr Seiten, die nicht mehr funktionieren.
+- **Die Sicherheitsliste gibt es in drei Größen:** 847.000, 289.000 und 127.000 Regeln. Die
+  volle Ausgabe kostete im Probe-Container rund 110 MB. Quad9, an das der Filter weiterfragt,
+  sperrt selbst Schadadressen, fing in einer Stichprobe aber nur ein Viertel der Adressen der
+  vollen Ausgabe ab.
+- **Gemessener Verbrauch:** Mit dieser Auswahl belegt der Filter wenige Minuten nach dem Start
+  rund 160 MB, beim Laden der Listen kurz bis 350 MB. Nur mit den beiden Hauptlisten waren es
+  rund 90 MB.
+- **Nicht aufgenommen,** weil zu über 95 % schon abgedeckt: AdGuard Popup Hosts, AWAvenue,
+  HaGeZi Normal, OISD Small und die Tracker-Listen anderer Hersteller.
+
+Eine neue Liste unten an `adguard_filters` anhängen, nicht einsortieren: Die Reihenfolge bestimmt
+die Nummer, unter der AdGuard Home die Liste ablegt. Eine Liste, die nur in der Oberfläche
+hinzugefügt wird, verschwindet beim nächsten Einspielen.
+
 ## Einstellungen ändern
 
 Alle Einstellungen stehen in `ansible/inventory/group_vars/all/main.yml` unter „AdGuard Home“:

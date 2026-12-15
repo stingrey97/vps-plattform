@@ -130,7 +130,17 @@ filters:
     name: {{ filter.name }}
     id: {{ loop.index }}
 {% endfor %}
+{% if adguard_whitelist_filters | length > 0 %}
+whitelist_filters:
+{% for filter in adguard_whitelist_filters %}
+  - enabled: true
+    url: {{ filter.url }}
+    name: {{ filter.name }}
+    id: {{ 100 + loop.index }}
+{% endfor %}
+{% else %}
 whitelist_filters: []
+{% endif %}
 user_rules:
 {% for regel in adguard_user_rules %}
   - '{{ regel }}'
