@@ -34,7 +34,7 @@ docker_socket_dir: /run/docker-socket
 
 # --- Traefik ------------------------------------------------------------------
 # Feste Versionen, per Digest festgelegt. Bewusst anheben, nicht nebenbei.
-traefik_image: traefik:v3.8.2@sha256:2726607832a1f9475c4b011547ccc27bba3d29bca70841696e46fd3f3cdaf267
+traefik_image: traefik:v3.8.2@sha256:941d9c397e4e3a22376d0c7d188c441375f42ff6314330a67ab9ea5a21c32968
 traefik_socket_proxy_image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
 # Zertifikate von Let's Encrypt. "staging" ist deren Testsystem: gleicher Ablauf,
 # großzügige Limits, aber Zertifikate, denen kein Browser traut. Für den Betrieb: production.
