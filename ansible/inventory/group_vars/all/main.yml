@@ -80,7 +80,7 @@ backup_melde_adresse: "{{ backup_ping_url | default('') }}"
 # Die Geräte mit ihren Kennungen und das Kennwort der Oberfläche stehen in secrets.sops.yaml
 # (adguard_geraete, adguard_admin_password_hash); anlegen mit scripts/adguard-geraet.sh.
 adguard_enabled: true
-adguard_image: adguard/adguardhome:v1.0.2@sha256:bf07bd1fcdc47c4b5878897442d77ff8ed103de9cbe65c6b1d868829bf86d152
+adguard_image: adguard/adguardhome:v1.0.3@sha256:3b4649c9b1488ba0f4aca57c9a054bf70af1d712d34accd061c7d6fb7e450eb5
 adguard_host: dns.terzenbach.com
 # Benutzer, unter dem der Container läuft. Auf dem Server gibt es ihn nicht.
 adguard_uid: 2100
